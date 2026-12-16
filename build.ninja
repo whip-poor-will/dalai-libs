@@ -1,0 +1,47 @@
+include config.ninja
+
+flags = -std=c++29 -freflection -fcontracts -fcontract-evaluation-semantic=quick_enforce -fpermissive -O3 $arch $
+  -fno-math-errno -fno-strict-aliasing -fwrapv -fPIC -fvisibility=hidden -fno-gnu-unique -w -ffile-prefix-map=$sdk=. $
+  -DNDEBUG -DLINUX -D_LINUX -DPOSIX -D_POSIX -DGNUC -DCOMPILER_GCC -DPLATFORM_64BITS $
+  -DNO_HOOK_MALLOC -D_DLL_EXT=.so -DVPROF_LEVEL=1 -D_FILE_OFFSET_BITS=64 $
+  -isystem $sdk/common -isystem $sdk/public $
+  -isystem $sdk/public/tier0 -isystem $sdk/public/tier1
+
+rule cxx
+  command = $cxx $flags -MD -MF $out.d -c $in -o $out
+  depfile = $out.d
+  deps = gcc
+  description = $in
+
+rule isolate
+  command = ./isolate.sh $out $in
+  description = $out
+
+build out/particles/collection.o: cxx particles/collection.cpp
+build out/particles/constraints.o: cxx particles/constraints.cpp
+build out/particles/definition.o: cxx particles/definition.cpp
+build out/particles/emitters.o: cxx particles/emitters.cpp
+build out/particles/forces.o: cxx particles/forces.cpp
+build out/particles/initializers.o: cxx particles/initializers.cpp
+build out/particles/manager.o: cxx particles/manager.cpp
+build out/particles/operators.o: cxx particles/operators.cpp
+build out/particles/render.o: cxx particles/render.cpp
+build out/particles/renderers.o: cxx particles/renderers.cpp
+build out/particles/sheet.o: cxx particles/sheet.cpp
+build out/particles/step.o: cxx particles/step.cpp
+
+build particles.a: isolate $
+  out/particles/collection.o $
+  out/particles/constraints.o $
+  out/particles/definition.o $
+  out/particles/emitters.o $
+  out/particles/forces.o $
+  out/particles/initializers.o $
+  out/particles/manager.o $
+  out/particles/operators.o $
+  out/particles/render.o $
+  out/particles/renderers.o $
+  out/particles/sheet.o $
+  out/particles/step.o
+
+default particles.a

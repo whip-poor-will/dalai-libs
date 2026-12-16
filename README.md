@@ -1,0 +1,40 @@
+# From-scratch implementation of the Source particles and dmxloader libraries, in modern C++
+
+Particularly regarding the particles library, expect behavior to be different, this was tested against a ton of real particles but Valve is great at giving operators names that lie about what they do. This is sometimes accounted for where it produced a visual difference? But there are likely still subtle differences. Any content you've already authored may look different, but hopefully in ways that are obvious and predictable in the particle editor.
+
+This is based on Alien Swarm ultimately. A few operators were ported from Team Fortress 2 for compatibility, but don't put as much stock in them. We aren't lawyers and this comes with no warranty etc. etc. but the goal of this project was to do it clean-room so that other projects could safely incorporate it. We had one programmer reading disassembly of the particles.lib file that comes with the SDKs and then writing a spec that gave a broad overview of what the library needs to expose and what each operator does, and then another programmer using that spec to write the implementation. We believe nothing in the spec was copyright-infringing, and the developer who wrote the spec has not touched this code.
+
+Some things were left out because they were nightmares or because they seemed like they weren't worth the engineering effort. Particle snapshots were probably a Dota leftover, render_blobs is a separate and more legally dubious project that we didn't have any use for in our project.
+
+The first draft was garbage and ran 3.5x slower than stock but it has gradually shaped up over time through internal dogfooding, we have been authoring original particles against this code and fixing it around the edges where possible. It's also undergone several refactors as compilers have landed features that helped us clean it up (particularly static reflection).
+
+We think it should handle most existing PCFs. For authoring new content, we recommend using the PET from Alien Swarm. This engine branch already broke compatibility with older particles, and that should be reflected in our implementation, so you're most likely to get accurate results there. Our dmxloader implementation allows you to load the newer PCF format in your SDK2013 mod. If you have a license and can compile your own pet.dll, you can link with our library, or you can use an external particle editor.
+
+## Usage
+We recommend using the static libs from the releases tab, copy these into your project to replace the ones bundled with source-sdk-2013. You must use both dmxloader and particles, they rely on each other. Symlink particles_srv.a and dmxloader_srv.a as necessary. You'll probably also want to link with -static-libstdc++ on Linux.
+
+At minimum, you will need modified headers. Many of the new features also rely on changes to client code to function properly. We provide a patch in the sdk folder for the shader and header changes, and relevant additions to the particle code which are originally from Alien Swarm, this should apply cleanly onto source-sdk-2013 at time of writing. You'll need to enable the game_shader_generic_std project so that you override the stock shaders, and compile the SpriteCard and SplineCard VCS.
+
+The prebuilt libs target x86-64-v2, the Steam HW survey puts SSE4.2 adoption at 99.88% (once you subtract the machines that erroneously report no supported features) and Win11 requires it now.
+
+Building from scratch is really annoying right now and I'll change this as soon as it isn't. See more below.
+
+## Building
+
+Needs GCC Trunk for release builds, debug builds currently crash GCC but we expect this to be fixed for 17 or 18. For Windows, we use a Frankenclang based on clang-p2996, we might be able to support builds with upstream Clang once they get contracts and static reflection in at least.
+
+64-bit is the only thing I've tested. If you're using SDK2013SP or Alien Swarm, you'll need to make any necessary changes yourself to compile this as 32-bit.
+
+## Contributing
+
+Small fixes may be accepted but, in an age of vibeslop, we will be extremely skeptical of large pull requests and may silently ignore or close them if we don't believe the submitter has authored the code themselves. Additionally, we currently consider it out-of-scope to add original operators, or operators from Portal 2 and newer titles. Please fork the project if you think you might rely on these. Welcome changes include optimizations and targeted fixes.
+
+## License
+
+To whatever extent we have any copyright over this code, we release it as MPL 2.0. I'm pretty sure that means you can link it into your mod but if you make any changes, you need to publish your changes to this code alone. We can relicense if this creates any problems, just open an issue. If you're a good person then you should also just open-source the rest of your mod and support the community you grew out of.
+
+The bundled patch file is covered by the Source 1 SDK license, which is also included.
+
+## Why are you using all of these bullshit C++ features that no one else knows how to read or write
+
+You aren't autistic enough to be making Source mods.
