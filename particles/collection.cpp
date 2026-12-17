@@ -44,7 +44,12 @@ CParticleCollection::~CParticleCollection()
 {
 	while ( CParticleCollection *pChild = m_Children.RemoveHead() )
 		delete pChild;
-	UnlinkFromDefList();
+	{
+		const std::scoped_lock lock( g_SharedMutex );
+		UnlinkFromDefList();
+		m_pDef = nullptr;
+		m_Sheet.Set( nullptr );
+	}
 	delete[] m_pCPInfo;
 	delete[] reinterpret_cast< fltx4 * >( m_pParticleMemory );
 	delete[] reinterpret_cast< fltx4 * >( m_pParticleInitialMemory );
@@ -135,6 +140,7 @@ void CParticleCollection::Init( CParticleSystemDefinition *pDef, float flDelay, 
 		StayAwake( p );
 		p->m_nRandomSeed = nSeed;
 	};
+	std::unique_lock lock( g_SharedMutex );
 	Start( this, pDef, flDelay, nRandomSeed ? nRandomSeed : int( std::random_device {}() ) );
 
 	std::vector< CParticleCollection * > hierarchy { this };
@@ -162,12 +168,14 @@ void CParticleCollection::Init( CParticleSystemDefinition *pDef, float flDelay, 
 		}
 	}
 
+	lock.unlock();
 	for ( CParticleCollection *pParticles : hierarchy | std::views::reverse )
 		pParticles->InitStorage( pParticles->m_pDef );
 }
 
 int CParticleCollection::GetCurrentParticleDefCount( CParticleSystemDefinition *pDef )
 {
+	const std::scoped_lock lock( g_SharedMutex );
 	int nCount = 0;
 	std::set< const CParticleSystemDefinition * > seen;
 	for ( ; pDef && seen.insert( pDef ).second; pDef = pDef->GetFallbackReplacementDefinition() )

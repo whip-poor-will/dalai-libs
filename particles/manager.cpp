@@ -116,6 +116,7 @@ static bool WriteDefinition( CParticleSystemDefinition *pDefinition, CUtlBuffer 
 void WarnOnce( std::string message )
 {
 	static std::set< std::string > s_Printed;
+	const std::scoped_lock lock( g_SharedMutex );
 	if ( s_Printed.insert( message ).second )
 		Warning( "%s\n", message.c_str() );
 }
@@ -401,6 +402,8 @@ const char *CParticleSystemMgr::GetParticleSystemNameFromIndex( ParticleSystemHa
 
 ParticleSystemHandle_t CParticleSystemMgr::GetParticleSystemIndex( const char *pName )
 {
+	// looking for a name writes to the table... ????????
+	const std::scoped_lock lock( g_SharedMutex );
 	return pName ? m_pParticleSystemDictionary->m_ByName.Find( pName ) : UTL_INVAL_SYMBOL;
 }
 

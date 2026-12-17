@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <limits>
+#include <mutex>
 #include <new>
 
 constexpr uint64 k_nAllControlPoints = ~0ull;
@@ -15,6 +16,9 @@ inline Vector ToVector( Color color )
 {
 	return Vector( color.r(), color.g(), color.b() ) / 255.0f;
 }
+
+// Effects can come and go on any thread but they share lists and the table of names
+inline std::recursive_mutex g_SharedMutex;
 
 struct Frame4_t
 {
