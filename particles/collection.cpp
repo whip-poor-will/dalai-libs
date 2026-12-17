@@ -620,6 +620,25 @@ int CParticleCollection::GetHighestControlPoint() const
 	return m_nHighestCP;
 }
 
+// Fixes values that overflowed to infinity or NaN
+static void KeepFinite( CParticleCollection *pParticles, uint32 nStored )
+{
+	for ( int i = 0; i < MAX_PARTICLE_ATTRIBUTES; i++ )
+	{
+		if ( !( nStored >> i & 1 ) || ATTRIBUTES_WHICH_ARE_INTS >> i & 1 )
+			continue;
+		const int nLanes = pParticles->m_nPaddedActiveParticles * ( IsVectorAttribute( i ) ? 3 : 1 );
+		const std::span values( reinterpret_cast< Float4 * >( pParticles->GetFloatAttributePtrForWrite( i, 0 ) ), nLanes );
+		Mask4 finite( true );
+		for ( const Float4 &fl : values )
+			finite = finite && Abs( fl ) <= FLT_MAX;
+		if ( std::simd::all_of( finite ) )
+			continue;
+		for ( Float4 &fl : values )
+			fl = Select( Abs( fl ) <= FLT_MAX, fl, LimitHuge( fl ) );
+	}
+}
+
 void CParticleCollection::SimulateFirstFrame()
 {
 	m_nParticleFlags &= ~PCFLAGS_FIRST_FRAME;
@@ -627,6 +646,7 @@ void CParticleCollection::SimulateFirstFrame()
 	UpdatePrevControlPoints( 0 );
 	SetNActiveParticles( m_pDef->m_nInitialParticles );
 	InitializeNewParticles( 0, m_nActiveParticles, 0 );
+	KeepFinite( this, m_nPerParticleInitializedAttributeMask | m_nPerParticleUpdatedAttributeMask );
 }
 
 void CParticleCollection::Simulate( float dt )
@@ -688,6 +708,7 @@ void CParticleCollection::Simulate( float dt, bool bUpdateBoundsOnly )
 			RunOperators( this, true, [this] { ApplyKillList(); } );
 			EmitAndInit( this );
 			RunOperators( this, false, [this] { ApplyKillList(); } );
+			KeepFinite( this, m_nPerParticleInitializedAttributeMask | m_nPerParticleUpdatedAttributeMask );
 			for ( int i = 0; i < m_pDef->m_Renderers.Count(); i++ )
 				m_pDef->m_Renderers[i]->PostSimulate( this, m_pOperatorContextData + m_pDef->m_nRenderersCtxOffsets[i] );
 			m_flPreviousDt = m_flDt;
