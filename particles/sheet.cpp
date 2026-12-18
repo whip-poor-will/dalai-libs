@@ -10,7 +10,8 @@
 #include <span>
 #include <vector>
 
-static constexpr int k_nMaxSequences = 4096;
+// Effects can ask for numbers up to 1024 and every sequence takes 74 KB
+static constexpr int k_nMaxSequences = 1025;
 static constexpr int k_nMaxFrames = 32767;
 
 struct Frame_t
