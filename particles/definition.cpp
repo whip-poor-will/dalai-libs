@@ -406,7 +406,7 @@ void CParticleSystemDefinition::Uncache()
 
 IMaterial *CParticleSystemDefinition::GetMaterial()
 {
-	return m_bIsPrecached ? m_Material : nullptr;
+	return m_Material;
 }
 
 bool CParticleSystemDefinition::UsesPowerOfTwoFrameBufferTexture()
