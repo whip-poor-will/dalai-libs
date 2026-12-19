@@ -140,7 +140,7 @@ namespace constraints
 	{
 	public:
 		[[=Param_t { "collision mode", "0" }]] int m_nMode;
-		[[=Param_t { "amount of bounce", "0" }]] float m_flBounce;
+		[[=Param_t { "amount of bounce", "0" }, =Clamp_t { 0, 1 }]] float m_flBounce;
 		[[=Param_t { "amount of slide", "0" }]] float m_flSlide;
 		[[=Param_t { "radius scale", "1" }]] float m_flRadiusScale;
 		[[=Param_t { "brush only", "0" }]] bool m_bBrushOnly;
@@ -175,8 +175,6 @@ namespace constraints
 			if ( m_nMode == FLOOR_ONLY && !state.m_Floor )
 				state.m_Floor = FindPlane( step, vecFrom, Vector( 0, 0, -1 ), m_Group.m_nIndex, Mask() );
 
-			// really a distance per frame so this assumes 60 fps
-			constexpr float k_flBounceSpeed = 60;
 			for ( auto p : particles )
 			{
 				Hit4_t hit = FindHit( p, step, state );
@@ -191,9 +189,7 @@ namespace constraints
 				}
 				const Float4x3 vecStep = p[XYZ] - p[PREV_XYZ];
 				const Float4x3 vecInto = hit.m_vecNormal * Dot( vecStep, hit.m_vecNormal );
-				// ignores how hard it hit, effects rely on it
-				const Float4x3 vecNewStep = ( vecStep - vecInto * 2.0f ).Normalized() * ( m_flBounce * k_flBounceSpeed * step.m_flDt )
-					+ ( vecStep - vecInto ) * m_flSlide;
+				const Float4x3 vecNewStep = ( vecStep - vecInto * 2.0f ) * m_flBounce + ( vecStep - vecInto ) * m_flSlide;
 				constexpr float k_flOffSurface = 1 / 32.0f;
 				const Float4x3 vecContact = p[PREV_XYZ] + vecStep * hit.m_flFraction + hit.m_vecNormal * k_flOffSurface;
 				p.MoveTo( vecContact + vecNewStep * ( 1.0f - hit.m_flFraction ), collided );

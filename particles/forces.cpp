@@ -21,8 +21,7 @@ namespace forces
 
 	Float4x3 Twist( const Float4x3 &vecFromCenter, const Float4x3 &vecAxis )
 	{
-		// gets weaker along the axis, effects rely on it
-		return Cross( vecFromCenter.Normalized(), vecAxis );
+		return Cross( vecFromCenter, vecAxis ).Normalized();
 	}
 
 	class [[=Operator_t { "twist around axis" }, =Reads_t { XYZ }]] CTwistAroundAxis : public CParticleOperatorInstance
@@ -82,13 +81,11 @@ namespace forces
 
 		void Run( auto particles, const CStep &step ) const
 		{
-			// only whole quarters count so 0.4 is really 0.25
-			const float flPower = std::trunc( m_flFalloff * 4 ) / 4;
 			for ( auto p : particles )
 			{
 				const Float4x3 vecToCenter = Float4x3( step.ControlPoint( m_ControlPoint ).m_Position ) - p[XYZ];
 				const Float4 flDistance = vecToCenter.Length();
-				p.Push( vecToCenter.Normalized() * Select( flDistance > 0.0f, LimitHuge( m_flAmount * Pow( flDistance, -flPower ) ), Float4( 0.0f ) ) );
+				p.Push( vecToCenter.Normalized() * Select( flDistance > 0.0f, LimitHuge( m_flAmount * Pow( flDistance, -m_flFalloff ) ), Float4( 0.0f ) ) );
 			}
 		}
 	};

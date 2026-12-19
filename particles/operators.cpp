@@ -23,14 +23,12 @@ namespace operators
 			p[ALPHA] );
 	}
 
-	// really degrees * 2pi, effects rely on it
 	Float4 SpinRate( const Clock_t &life, int nRate, float flStopTime, int nMinRate )
 	{
-		constexpr float k_flUnit = k_flRadiansPerDegree * 2 * M_PI_F;
 		if ( flStopTime <= 0 )
-			return nRate * k_flUnit;
+			return nRate * k_flRadiansPerDegree;
 		const Float4 flLeft = 1.0f - Fraction( life.m_flNow, 0.0f, flStopTime );
-		return std::simd::max( std::abs( nRate * k_flUnit ) * flLeft, Float4( nMinRate * k_flUnit ) ) * ( nRate < 0 ? -1.0f : 1.0f );
+		return std::simd::max( std::abs( nRate * k_flRadiansPerDegree ) * flLeft, Float4( nMinRate * k_flRadiansPerDegree ) ) * ( nRate < 0 ? -1.0f : 1.0f );
 	}
 
 	Float4 WithinOneTurn( Float4 flAngle )
