@@ -25,6 +25,12 @@ namespace emitters
 		return flDuration > 0 ? flStart + flDuration : std::numeric_limits< float >::infinity();
 	}
 
+	// "used" means the highest number, why, effects rely on it being at least 1
+	int UsedControlPoints( const CStep &step )
+	{
+		return std::max( step.HighestControlPoint(), 1 );
+	}
+
 	class [[=Operator_t { "emit_continuously" }]] CEmitContinuously : public CParticleOperatorInstance
 	{
 	public:
@@ -52,7 +58,7 @@ namespace emitters
 
 			float flRate = m_flRate * step.m_flStrength * step.Component( m_Scale, m_nScaleComponent );
 			if ( m_flScalePerControlPoint != 0 )
-				flRate *= m_flScalePerControlPoint * ( m_bScaleByParentParticles ? step.ParentParticleCount( 1 ) : step.HighestControlPoint() );
+				flRate *= m_flScalePerControlPoint * ( m_bScaleByParentParticles ? step.ParentParticleCount( 1 ) : UsedControlPoints( step ) );
 			return Flow( Window( step, state, m_flStartTime, EndTime() ), flRate, state.m_flOwed );
 		}
 	};
@@ -121,7 +127,7 @@ namespace emitters
 			const float flWorldTime = m_flWorldTimeScale != 0 ? float( Plat_FloatTime() * m_flWorldTimeScale ) : 0;
 			const float flWhere = ( step.m_flTime + m_flTimeOffset ) * m_flTimeScale + flWorldTime;
 			const float flPart = NoiseFraction( Noise( Vector( flWhere, flWhere, flWhere ) ), m_bAbsolute, m_bInvert )[0];
-			const float flPerControlPoint = m_flScalePerControlPoint != 0 ? m_flScalePerControlPoint * step.HighestControlPoint() : 1;
+			const float flPerControlPoint = m_flScalePerControlPoint != 0 ? m_flScalePerControlPoint * UsedControlPoints( step ) : 1;
 			return Flow( Window( step, state, m_flStartTime, EndTime() ),
 				std::lerp( m_flMin, m_flMax, flPart ) * flPerControlPoint * step.m_flStrength, state.m_flOwed );
 		}
