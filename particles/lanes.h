@@ -85,7 +85,7 @@ using OldFloat4 = std::experimental::simd< float, std::experimental::simd_abi::d
 inline OldFloat4 ToOld( Float4 fl ) { return OldFloat4( fltx4( fl ) ); }
 inline Float4 ToNew( OldFloat4 fl ) { return Float4( fltx4( fl ) ); }
 
-inline Float4 Abs( Float4 fl ) { return ToNew( abs( ToOld( fl ) ) ); }
+[[gnu::always_inline]] inline Float4 Abs( Float4 fl ) { return ToNew( abs( ToOld( fl ) ) ); }
 inline Float4 Sqrt( Float4 fl ) { return ToNew( sqrt( ToOld( fl ) ) ); }
 inline Float4 Pow( Float4 fl, Float4 flExponent ) { return ToNew( pow( ToOld( fl ), ToOld( flExponent ) ) ); }
 inline Float4 Round( Float4 fl ) { return ToNew( round( ToOld( fl ) ) ); }
@@ -93,36 +93,43 @@ inline Float4 Trunc( Float4 fl ) { return ToNew( trunc( ToOld( fl ) ) ); }
 inline Float4 Sin( Float4 fl ) { return ToNew( sin( ToOld( fl ) ) ); }
 inline Float4 Cos( Float4 fl ) { return ToNew( cos( ToOld( fl ) ) ); }
 inline Float4 Atan2( Float4 y, Float4 x ) { return ToNew( atan2( ToOld( y ), ToOld( x ) ) ); }
-inline Float4 Pow( Float4 fl, float flExponent ) { return Pow( fl, Float4( flExponent ) ); }
+inline Float4 Pow( Float4 fl, float flExponent ) { return flExponent == 1 ? fl : Pow( fl, Float4( flExponent ) ); }
 
 // NaN becomes 0
-inline Float4 Clamp01( Float4 fl ) { return std::simd::select( fl > 0.0f, std::simd::min( fl, Float4( 1.0f ) ), Float4( 0.0f ) ); }
-inline Float4 Lerp( const auto &a, const auto &b, Float4 t )
+[[gnu::always_inline]] inline Float4 Clamp01( Float4 fl ) { return std::simd::select( fl > 0.0f, std::simd::min( fl, Float4( 1.0f ) ), Float4( 0.0f ) ); }
+[[gnu::always_inline]] inline Float4 Lerp( const auto &a, const auto &b, Float4 t )
 	requires std::convertible_to< decltype( a ), Float4 > { return a + ( b - a ) * t; }
 
 inline Float4 SinPi( Float4 fl ) { return Sin( fl * std::numbers::pi_v< float > ); }
 
 // Caps huge values, NaN becomes 0
 constexpr float k_flFarAway = 1e8f;
-inline Float4 LimitHuge( Float4 fl )
+[[gnu::always_inline]] inline Float4 LimitHuge( Float4 fl )
 {
 	return std::simd::select( Abs( fl ) < k_flFarAway, fl,
 		std::simd::select( fl > 0.0f, Float4( k_flFarAway ),
 		std::simd::select( fl < 0.0f, Float4( -k_flFarAway ), Float4( 0.0f ) ) ) );
 }
 
-inline Float4 Fraction( Float4 fl, Float4 flStart, Float4 flEnd )
+[[gnu::always_inline]] inline Float4 Fraction( Float4 fl, Float4 flStart, Float4 flEnd )
 {
 	return std::simd::select( flStart == flEnd,
 		std::simd::select( fl >= flEnd, Float4( 1.0f ), Float4( 0.0f ) ),
 		Clamp01( ( fl - flStart ) / ( flEnd - flStart ) ) );
 }
 
-inline Float4 Ease( Float4 t ) { return t * t * ( 3.0f - 2.0f * t ); }
+[[gnu::always_inline]] inline Float4 Fraction( Float4 fl, float flStart, float flEnd )
+{
+	return flStart == flEnd ? std::simd::select( fl >= flEnd, Float4( 1.0f ), Float4( 0.0f ) ) : Clamp01( ( fl - flStart ) * ( 1 / ( flEnd - flStart ) ) );
+}
+
+[[gnu::always_inline]] inline Float4 Ease( Float4 t ) { return t * t * ( 3.0f - 2.0f * t ); }
 
 // Schlicks curve where a half is a straight line
-inline Float4 Bias( Float4 t, float flBias )
+[[gnu::always_inline]] inline Float4 Bias( Float4 t, float flBias )
 {
+	if ( flBias == 0.5f )
+		return t;
 	if ( flBias >= 1 )
 		return 1.0f;
 	const float flCurve = 1 / ( flBias > 0 ? flBias : 0.5f ) - 2;
@@ -159,11 +166,11 @@ static_assert( sizeof( Float4x3 ) == sizeof( FourVectors ) );
 
 inline Float4 Dot( const Float4x3 &a, const Float4x3 &b ) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline Float4x3 Cross( const Float4x3 &a, const Float4x3 &b ) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-inline Float4x3 Lerp( const Float4x3 &a, const Float4x3 &b, Float4 t ) { return a + ( b - a ) * t; }
+[[gnu::always_inline]] inline Float4x3 Lerp( const Float4x3 &a, const Float4x3 &b, Float4 t ) { return a + ( b - a ) * t; }
 inline Float4x3 Lerp( const Vector &a, const Vector &b, Float4 t ) { return Lerp( Float4x3( a ), Float4x3( b ), t ); }
 
-inline Float4 Select( Mask4 mask, Float4 a, Float4 b ) { return std::simd::select( mask, a, b ); }
-inline Float4x3 Select( Mask4 mask, const Float4x3 &a, const Float4x3 &b )
+[[gnu::always_inline]] inline Float4 Select( Mask4 mask, Float4 a, Float4 b ) { return std::simd::select( mask, a, b ); }
+[[gnu::always_inline]] inline Float4x3 Select( Mask4 mask, const Float4x3 &a, const Float4x3 &b )
 {
 	return { std::simd::select( mask, a.x, b.x ), std::simd::select( mask, a.y, b.y ), std::simd::select( mask, a.z, b.z ) };
 }
@@ -309,13 +316,13 @@ public:
 	Float4 Random( float flMin, float flMax, std::source_location where = std::source_location::current() ) const
 		requires ( access.m_Reads.Has( PARTICLE_ATTRIBUTE_PARTICLE_ID ) )
 	{
-		return flMin + Unit( where, 0 ) * ( flMax - flMin );
+		return flMin == flMax ? Float4( flMin ) : flMin + Unit( where, 0 ) * ( flMax - flMin );
 	}
 
 	Float4 Random( float flMin, float flMax, float flExponent, std::source_location where = std::source_location::current() ) const
 		requires ( access.m_Reads.Has( PARTICLE_ATTRIBUTE_PARTICLE_ID ) )
 	{
-		return flMin + Pow( Unit( where, 0 ), std::max( flExponent, 0.0f ) ) * ( flMax - flMin );
+		return flMin == flMax ? Float4( flMin ) : flMin + Pow( Unit( where, 0 ), std::max( flExponent, 0.0f ) ) * ( flMax - flMin );
 	}
 
 	Int4 RandomInt( int nFirst, int nLast, std::source_location where = std::source_location::current() ) const
@@ -328,6 +335,8 @@ public:
 	Float4x3 Random( const Vector &vecMin, const Vector &vecMax, std::source_location where = std::source_location::current() ) const
 		requires ( access.m_Reads.Has( PARTICLE_ATTRIBUTE_PARTICLE_ID ) )
 	{
+		if ( vecMin == vecMax )
+			return vecMin;
 		const Vector vecRange = vecMax - vecMin;
 		return Float4x3( vecMin ) + Float4x3( Unit( where, 0 ) * vecRange.x, Unit( where, 1 ) * vecRange.y, Unit( where, 2 ) * vecRange.z );
 	}
