@@ -117,7 +117,8 @@ namespace operators
 
 		void Run( auto particles, const CStep &step ) const
 		{
-			std::inplace_vector< Float4x3, ( MAX_PARTICLES_IN_A_SYSTEM + 3 ) / 4 > forces( particles.size(), m_vecGravity );
+			// Clearing all of it would take longer than everything else here
+			[[indeterminate]] std::inplace_vector< Float4x3, ( MAX_PARTICLES_IN_A_SYSTEM + 3 ) / 4 > forces( particles.size(), m_vecGravity );
 			step.AddForces( forces );
 			const float flKeep = std::pow( 1 - m_flDrag, 30 * step.m_flDt ) * step.m_flDt / step.m_flPreviousDt;
 			for ( auto [p, vecForce] : std::views::zip( particles, forces ) )
