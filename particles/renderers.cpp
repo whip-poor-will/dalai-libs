@@ -76,6 +76,12 @@ namespace renderers
 		return pVar ? pVar->GetIntValue() : 0;
 	}
 
+	// Without $splinetype the shader draws everything at the world origin
+	bool LacksSplines( IMaterial *pMaterial )
+	{
+		return pMaterial->IsSpriteCard() && !IntVar( pMaterial, "$splinetype" );
+	}
+
 	Vector WorldPosition( const auto &view ) { return Vector( view.m_flX, view.m_flY, view.m_flZ ); }
 
 	void DrawInBatches( IMatRenderContext *pRenderContext, IMaterial *pMaterial, int nThings, int nVerticesEach, int nIndicesEach, auto write )
@@ -412,6 +418,8 @@ namespace renderers
 		void Render( IMatRenderContext *pRenderContext, CParticleCollection *pParticles, const Vector4D &vecModulation, void *pContext ) const override
 		{
 			IMaterial *pMaterial = pParticles->m_pDef->GetMaterial();
+			if ( LacksSplines( pMaterial ) )
+				return;
 			const bool bSpline = pMaterial->IsSpriteCard();
 			const CParticleVisibilityData visibility = FindVisibility( VisibilityInputs, &static_cast< State_t * >( pContext )->m_nPixelQuery,
 				pParticles, pRenderContext );
@@ -522,6 +530,8 @@ namespace renderers
 			if ( list.size() < 2 )
 				return;
 			IMaterial *pMaterial = pParticles->m_pDef->GetMaterial();
+			if ( LacksSplines( pMaterial ) )
+				return;
 			const bool bSpline = pMaterial->IsSpriteCard();
 			const bool bNormals = bSpline && IntVar( pMaterial, "$orientation" ) == 3;
 			const Texture_t texture = TextureAlong( pParticles, pMaterial, bSpline );
