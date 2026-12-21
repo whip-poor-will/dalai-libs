@@ -219,6 +219,11 @@ bool CParticleCollection::Init( const char *pName )
 	return Init( pDef );
 }
 
+static uint32 StoredAttributes( const CParticleCollection &particles )
+{
+	return particles.m_nPerParticleInitializedAttributeMask | particles.m_nPerParticleUpdatedAttributeMask;
+}
+
 void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 {
 	m_nMaxAllowedParticles = pDef->m_nMaxParticles;
@@ -265,7 +270,7 @@ void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 		m_nAttributeMemorySize = nFloats * sizeof( float );
 		return pMemory;
 	};
-	const uint32 nStored = m_nPerParticleInitializedAttributeMask | m_nPerParticleUpdatedAttributeMask;
+	const uint32 nStored = StoredAttributes( *this );
 	m_pParticleInitialMemory = Lay( m_ParticleInitialAttributes, nStored & m_nPerParticleReadInitialAttributeMask );
 	const bool bLowRate = pDef->m_flMinimumTimeStep > 0;
 	m_pParticleMemory = Lay( m_ParticleAttributes, nStored, bLowRate ? 2 : 1 );
@@ -273,8 +278,7 @@ void CParticleCollection::InitStorage( CParticleSystemDefinition *pDef )
 	if ( bLowRate )
 	{
 		m_pPreviousAttributeMemory = m_pParticleMemory + m_nAttributeMemorySize;
-		for ( auto [pValues, nStride] : std::views::zip( m_PreviousFrameAttributes.m_pAttributes, m_PreviousFrameAttributes.m_nFloatStrides ) )
-			pValues += nStride ? m_nAttributeMemorySize / sizeof( float ) : 0;
+		ForEachAttribute( nStored, [&]( int nAttribute ) { m_PreviousFrameAttributes.m_pAttributes[nAttribute] += m_nAttributeMemorySize / sizeof( float ); } );
 	}
 	m_pParticleKillList = new KillListItem_t[m_nAllocatedParticles];
 
@@ -323,31 +327,35 @@ bool CParticleCollection::CheckIfOperatorShouldRun( const CParticleOperatorInsta
 	const float flFadeOut = std::max( flFull, pOp->m_flOpStartFadeOutTime );
 	const float flGone = std::max( flFadeOut, pOp->m_flOpEndFadeOutTime );
 
-	float flTime = m_flCurTime;
-	if ( pOp->m_nOpTimeOffsetSeed )
-		flTime = std::max( 0.0f, flTime + RandomFloat( pOp->m_nOpTimeOffsetSeed, pOp->m_flOpTimeOffsetMin, pOp->m_flOpTimeOffsetMax ) );
-	if ( pOp->m_nOpTimeScaleSeed && flTime > flFadeIn )
-		flTime = flFadeIn + ( flTime - flFadeIn )
-			/ std::max( 0.0001f, RandomFloat( pOp->m_nOpTimeScaleSeed, pOp->m_flOpTimeScaleMin, pOp->m_flOpTimeScaleMax ) );
-	if ( pOp->m_flOpFadeOscillatePeriod > 0 )
-		flTime = std::fmod( flTime / pOp->m_flOpFadeOscillatePeriod, 1.0f );
+	float flStrength = 1;
+	if ( flFull > 0 || pOp->m_flOpEndFadeOutTime > 0 || m_flCurTime < 0 )
+	{
+		float flTime = m_flCurTime;
+		if ( pOp->m_nOpTimeOffsetSeed )
+			flTime = std::max( 0.0f, flTime + RandomFloat( pOp->m_nOpTimeOffsetSeed, pOp->m_flOpTimeOffsetMin, pOp->m_flOpTimeOffsetMax ) );
+		if ( pOp->m_nOpTimeScaleSeed && flTime > flFadeIn )
+			flTime = flFadeIn + ( flTime - flFadeIn )
+				/ std::max( 0.0001f, RandomFloat( pOp->m_nOpTimeScaleSeed, pOp->m_flOpTimeScaleMin, pOp->m_flOpTimeScaleMax ) );
+		if ( pOp->m_flOpFadeOscillatePeriod > 0 )
+			flTime = std::fmod( flTime / pOp->m_flOpFadeOscillatePeriod, 1.0f );
 
-	float flStrength = Rise( flTime, flFadeIn, flFull );
-	if ( pOp->m_flOpEndFadeOutTime > 0 )
-		flStrength = std::min( flStrength, Rise( -flTime, -flGone, -flFadeOut ) );
+		flStrength = Rise( flTime, flFadeIn, flFull );
+		if ( pOp->m_flOpEndFadeOutTime > 0 )
+			flStrength = std::min( flStrength, Rise( -flTime, -flGone, -flFadeOut ) );
+	}
 	if ( pOp->m_nOpStrengthScaleSeed )
 		flStrength *= std::max( 0.0f, RandomFloat( pOp->m_nOpStrengthScaleSeed, pOp->m_flOpStrengthMinScale, pOp->m_flOpStrengthMaxScale ) );
 	*pflStrength = flStrength;
 	return flStrength > 0 && IsEnabled( pOp, m_bInEndCap, bApplyingParentKillList );
 }
 
-static void CopyParticle( const CParticleAttributeAddressTable &from, int nFrom, const CParticleAttributeAddressTable &to, int nTo )
+static void CopyParticle( const CParticleAttributeAddressTable &from, int nFrom, const CParticleAttributeAddressTable &to, int nTo, uint32 nStored )
 {
-	for ( int nAttribute = 0; nAttribute < MAX_PARTICLE_ATTRIBUTES; nAttribute++ )
+	ForEachAttribute( nStored, [&]( int nAttribute )
 	{
 		for ( size_t i = 0; i < to.Stride( nAttribute ); i += 4 )
 			to.FloatAttributePtr( nAttribute, nTo )[i] = from.FloatAttributePtr( nAttribute, nFrom )[i];
-	}
+	} );
 }
 
 void CParticleCollection::InitializeNewParticles( int nFirstParticle, int nParticleCount, uint32 nInittedMask, bool bApplyingParentKillList )
@@ -355,24 +363,23 @@ void CParticleCollection::InitializeNewParticles( int nFirstParticle, int nParti
 	contract_assert( nFirstParticle >= 0 && nParticleCount >= 0 && nFirstParticle + nParticleCount <= m_nMaxAllowedParticles );
 	if ( !nParticleCount )
 		return;
-	uint32 nUnset = ( m_nPerParticleInitializedAttributeMask | m_nPerParticleUpdatedAttributeMask ) & ~nInittedMask;
-	for ( int nAttribute = 0; nAttribute < MAX_PARTICLE_ATTRIBUTES; nAttribute++ )
+	uint32 nUnset = StoredAttributes( *this ) & ~nInittedMask;
+	ForEachAttribute( nUnset, [&]( int nAttribute )
 	{
-		if ( !( nUnset >> nAttribute & 1 ) )
-			continue;
 		const float *pConstant = GetConstantAttributeMemory( nAttribute );
 		for ( int i = nFirstParticle; i < nFirstParticle + nParticleCount; i++ )
 		{
 			float *pValue = m_ParticleAttributes.FloatAttributePtr( nAttribute, i );
-			if ( nAttribute == PARTICLE_ATTRIBUTE_CREATION_TIME )
-				*pValue = m_flCurTime;
-			else if ( nAttribute == PARTICLE_ATTRIBUTE_PARTICLE_ID )
-				*reinterpret_cast< int * >( pValue ) = m_nUniqueParticleId++;
-			else if ( IsVectorAttribute( nAttribute ) )
-				SetVectorAttribute( pValue, pConstant[0], pConstant[4], pConstant[8] );
-			else
-				*pValue = *pConstant;
+			for ( int nComponent = 0; nComponent < ( IsVectorAttribute( nAttribute ) ? 3 : 1 ); nComponent++ )
+				pValue[4 * nComponent] = pConstant[4 * nComponent];
 		}
+	} );
+	for ( int i = nFirstParticle; i < nFirstParticle + nParticleCount; i++ )
+	{
+		if ( nUnset & PARTICLE_ATTRIBUTE_CREATION_TIME_MASK )
+			*m_ParticleAttributes.FloatAttributePtr( PARTICLE_ATTRIBUTE_CREATION_TIME, i ) = m_flCurTime;
+		if ( nUnset & PARTICLE_ATTRIBUTE_PARTICLE_ID_MASK )
+			*reinterpret_cast< int * >( m_ParticleAttributes.FloatAttributePtr( PARTICLE_ATTRIBUTE_PARTICLE_ID, i ) ) = m_nUniqueParticleId++;
 	}
 
 	for ( const bool bLayered : { false, true } )
@@ -392,14 +399,14 @@ void CParticleCollection::InitializeNewParticles( int nFirstParticle, int nParti
 	if ( m_pPreviousAttributeMemory )
 	{
 		for ( int i = nFirstParticle; i < nFirstParticle + nParticleCount; i++ )
-			CopyParticle( m_ParticleAttributes, i, m_PreviousFrameAttributes, i );
+			CopyParticle( m_ParticleAttributes, i, m_PreviousFrameAttributes, i, StoredAttributes( *this ) );
 	}
 }
 
 void CParticleCollection::CopyInitialAttributeValues( int nFirstParticle, int nParticleCount )
 {
 	for ( int i = nFirstParticle; i < nFirstParticle + nParticleCount; i++ )
-		CopyParticle( m_ParticleAttributes, i, m_ParticleInitialAttributes, i );
+		CopyParticle( m_ParticleAttributes, i, m_ParticleInitialAttributes, i, m_nPerParticleReadInitialAttributeMask );
 }
 
 static void RunOperators( CParticleCollection *pParticles, bool bBeforeEmitters, auto applyKillList )
@@ -463,15 +470,15 @@ void CParticleCollection::MoveParticle( int nFrom, int nTo )
 {
 	if ( nFrom == nTo )
 		return;
-	m_ParticleAttributes.CopyParticleAttributes( nFrom, nTo );
-	m_ParticleInitialAttributes.CopyParticleAttributes( nFrom, nTo );
+	CopyParticle( m_ParticleAttributes, nFrom, m_ParticleAttributes, nTo, StoredAttributes( *this ) );
+	CopyParticle( m_ParticleInitialAttributes, nFrom, m_ParticleInitialAttributes, nTo, m_nPerParticleReadInitialAttributeMask );
 	if ( m_pPreviousAttributeMemory )
-		m_PreviousFrameAttributes.CopyParticleAttributes( nFrom, nTo );
+		CopyParticle( m_PreviousFrameAttributes, nFrom, m_PreviousFrameAttributes, nTo, StoredAttributes( *this ) );
 }
 
 void CParticleAttributeAddressTable::CopyParticleAttributes( int nFrom, int nTo ) const
 {
-	CopyParticle( *this, nFrom, *this, nTo );
+	CopyParticle( *this, nFrom, *this, nTo, ( 1u << MAX_PARTICLE_ATTRIBUTES ) - 1 );
 }
 
 void CParticleCollection::CopyParticleAttributesToPreviousAttributes() const
@@ -621,22 +628,22 @@ int CParticleCollection::GetHighestControlPoint() const
 }
 
 // Fixes values that overflowed to infinity or NaN
-static void KeepFinite( CParticleCollection *pParticles, uint32 nStored )
+static void KeepFinite( CParticleCollection *pParticles )
 {
-	for ( int i = 0; i < MAX_PARTICLE_ATTRIBUTES; i++ )
+	const auto ForEachValue = [&]( auto callback )
 	{
-		if ( !( nStored >> i & 1 ) || ATTRIBUTES_WHICH_ARE_INTS >> i & 1 )
-			continue;
-		const int nLanes = pParticles->m_nPaddedActiveParticles * ( IsVectorAttribute( i ) ? 3 : 1 );
-		const std::span values( reinterpret_cast< Float4 * >( pParticles->GetFloatAttributePtrForWrite( i, 0 ) ), nLanes );
-		Mask4 finite( true );
-		for ( const Float4 &fl : values )
-			finite = finite && Abs( fl ) <= FLT_MAX;
-		if ( std::simd::all_of( finite ) )
-			continue;
-		for ( Float4 &fl : values )
-			fl = Select( Abs( fl ) <= FLT_MAX, fl, LimitHuge( fl ) );
-	}
+		ForEachAttribute( StoredAttributes( *pParticles ) & ~ATTRIBUTES_WHICH_ARE_INTS, [&]( int nAttribute )
+		{
+			auto *pValues = reinterpret_cast< Float4 * >( pParticles->GetFloatAttributePtrForWrite( nAttribute, 0 ) );
+			for ( Float4 &fl : std::span( pValues, pParticles->m_nPaddedActiveParticles * ( IsVectorAttribute( nAttribute ) ? 3 : 1 ) ) )
+				callback( fl );
+		} );
+	};
+	// Catches both infinity and NaN
+	Int4 nLargest = 0;
+	ForEachValue( [&]( Float4 fl ) { nLargest = std::simd::max( nLargest, std::bit_cast< Int4 >( Abs( fl ) ) ); } );
+	if ( std::simd::any_of( nLargest >= std::bit_cast< int >( std::numeric_limits< float >::infinity() ) ) )
+		ForEachValue( []( Float4 &fl ) { fl = Select( Abs( fl ) <= FLT_MAX, fl, LimitHuge( fl ) ); } );
 }
 
 void CParticleCollection::SimulateFirstFrame()
@@ -646,7 +653,7 @@ void CParticleCollection::SimulateFirstFrame()
 	UpdatePrevControlPoints( 0 );
 	SetNActiveParticles( m_pDef->m_nInitialParticles );
 	InitializeNewParticles( 0, m_nActiveParticles, 0 );
-	KeepFinite( this, m_nPerParticleInitializedAttributeMask | m_nPerParticleUpdatedAttributeMask );
+	KeepFinite( this );
 }
 
 void CParticleCollection::Simulate( float dt )
@@ -708,7 +715,7 @@ void CParticleCollection::Simulate( float dt, bool bUpdateBoundsOnly )
 			RunOperators( this, true, [this] { ApplyKillList(); } );
 			EmitAndInit( this );
 			RunOperators( this, false, [this] { ApplyKillList(); } );
-			KeepFinite( this, m_nPerParticleInitializedAttributeMask | m_nPerParticleUpdatedAttributeMask );
+			KeepFinite( this );
 			for ( int i = 0; i < m_pDef->m_Renderers.Count(); i++ )
 				m_pDef->m_Renderers[i]->PostSimulate( this, m_pOperatorContextData + m_pDef->m_nRenderersCtxOffsets[i] );
 			m_flPreviousDt = m_flDt;
