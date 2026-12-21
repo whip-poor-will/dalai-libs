@@ -533,9 +533,10 @@ public:
 		const uint32 nWritten = this->GetWrittenAttributes();
 		if ( FindAnnotation< SetsVelocity_t >( ^^T ) )
 			nUnset |= PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
-		this->RunOn( std::views::iota( nFirst / 4, ( nFirst + nCount + 3 ) / 4 ) | std::views::transform( [=]( int nGroup )
+		[[indeterminate]] GroupBackup_t backup;
+		this->RunOn( std::views::iota( nFirst / 4, ( nFirst + nCount + 3 ) / 4 ) | std::views::transform( [=, &backup]( int nGroup )
 		{
-			return CNewLanes< CBuiltin< T >::k_Access >( pParticles, nStream, nGroup, nFirst, nFirst + nCount, nWritten, nUnset );
+			return CNewLanes< CBuiltin< T >::k_Access >( pParticles, nStream, nGroup, nFirst, nFirst + nCount, nWritten, nUnset, backup );
 		} ), CStep( pParticles, this, flStrength, this->Stream( pParticles ) ), pContext );
 	}
 };

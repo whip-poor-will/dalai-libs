@@ -285,11 +285,14 @@ public:
 	}
 
 	int Index( int nLane ) const { return m_nFirst + nLane; }
-	Mask4 Live() const { return Mask4( [&]( int i ) { return Index( i ) < m_pParticles->m_nActiveParticles; } ); }
+	Int4 Indices() const { return m_nFirst + Int4( std::identity {} ); }
+	Mask4 Live() const { return Indices() < m_pParticles->m_nActiveParticles; }
 
 	void Kill( Mask4 dead ) const
 	{
 		const Mask4 killed = dead && Live();
+		if ( std::simd::none_of( killed ) )
+			return;
 		for ( int i = 0; i < 4; i++ )
 		{
 			if ( killed[i] )
@@ -408,31 +411,34 @@ protected:
 	int m_nFirst;
 };
 
+void ForEachAttribute( uint32 nMask, auto callback )
+{
+	for ( ; nMask; nMask &= nMask - 1 )
+		callback( std::countr_zero( nMask ) );
+}
+
+using GroupBackup_t = std::array< Float4x3, MAX_PARTICLE_ATTRIBUTES >;
+
 // Restores older particles that share a group with new ones
 template < Access_t access >
 class CNewLanes : public CLanes< access >
 {
 public:
-	CNewLanes( CParticleCollection *pParticles, uint32 nStream, int nGroup, int nFirstNew, int nEndNew, uint32 nWritten, uint32 nUnset )
-		: CLanes< access >( pParticles, nStream, nGroup ), m_nFirstNew( nFirstNew ), m_nEndNew( nEndNew )
+	CNewLanes( CParticleCollection *pParticles, uint32 nStream, int nGroup, int nFirstNew, int nEndNew, uint32 nWritten, uint32 nUnset, GroupBackup_t &backup )
+		: CLanes< access >( pParticles, nStream, nGroup ), m_nFirstNew( nFirstNew ), m_nEndNew( nEndNew ), m_nLocked( nWritten & k_nOnlyIfUnset & ~nUnset ),
+		m_nKept( 4 * nGroup < nFirstNew ? nWritten : m_nLocked ), m_Backup( backup )
 	{
-		constexpr uint32 k_nOnlyIfUnset = PARTICLE_ATTRIBUTE_PREV_XYZ_MASK
-			| PARTICLE_ATTRIBUTE_HITBOX_INDEX_MASK | PARTICLE_ATTRIBUTE_HITBOX_RELATIVE_XYZ_MASK;
-		for ( int nAttribute : std::views::indices( MAX_PARTICLE_ATTRIBUTES ) )
-		{
-			const bool bWritten = nWritten >> nAttribute & 1;
-			const bool bLocked = ( k_nOnlyIfUnset & ~nUnset ) >> nAttribute & 1;
-			for ( int i : std::views::indices( 4 ) )
-			{
-				if ( bWritten && ( bLocked || 4 * nGroup + i < nFirstNew || 4 * nGroup + i >= nEndNew ) )
-					Keep( pParticles->GetFloatAttributePtrForWrite( nAttribute, 4 * nGroup + i ), IsVectorAttribute( nAttribute ) ? 3 : 1 );
-			}
-		}
+		ForEachKept( []( Float4 &current, Float4 &kept, bool ) { kept = current; } );
 	}
 
 	CNewLanes( const CNewLanes & ) = delete;
 
-	Mask4 Live() const { return Mask4( [&]( int i ) { return this->Index( i ) >= m_nFirstNew && this->Index( i ) < m_nEndNew; } ); }
+	~CNewLanes()
+	{
+		ForEachKept( [isNew = Live()]( Float4 &current, Float4 &kept, bool bLocked ) { current = Select( isNew && Mask4( !bLocked ), current, kept ); } );
+	}
+
+	Mask4 Live() const { return this->Indices() >= m_nFirstNew && this->Indices() < m_nEndNew; }
 	int BatchSize() const { return m_nEndNew - m_nFirstNew; }
 	int Order( int nLane ) const { return this->Index( nLane ) - m_nFirstNew; }
 
@@ -444,19 +450,20 @@ public:
 			std::memcpy( &pTo[4 * i], &pFrom[4 * i], sizeof( float ) );
 	}
 
-	~CNewLanes()
-	{
-		for ( const auto &[pValue, flValue] : m_Kept )
-			*pValue = flValue;
-	}
-
 private:
-	void Keep( float *pValue, int nComponents )
+	static constexpr uint32 k_nOnlyIfUnset = PARTICLE_ATTRIBUTE_PREV_XYZ_MASK
+		| PARTICLE_ATTRIBUTE_HITBOX_INDEX_MASK | PARTICLE_ATTRIBUTE_HITBOX_RELATIVE_XYZ_MASK;
+
+	void ForEachKept( auto callback ) const
 	{
-		for ( ; nComponents > 0; nComponents--, pValue += 4 )
-			m_Kept.push_back( { pValue, *pValue } );
+		ForEachAttribute( m_nKept, [&]( int nAttribute )
+		{
+			for ( int i = 0; i < ( IsVectorAttribute( nAttribute ) ? 3 : 1 ); i++ )
+				callback( this->template Current< Float4 >( nAttribute )[i], ( &m_Backup[nAttribute].x )[i], m_nLocked >> nAttribute & 1 );
+		} );
 	}
 
 	int m_nFirstNew, m_nEndNew;
-	std::inplace_vector< std::pair< float *, float >, 4 * 3 * MAX_PARTICLE_ATTRIBUTES > m_Kept;
+	uint32 m_nLocked, m_nKept;
+	GroupBackup_t &m_Backup;
 };
