@@ -100,7 +100,13 @@ inline Float4 Pow( Float4 fl, float flExponent ) { return flExponent == 1 ? fl :
 [[gnu::always_inline]] inline Float4 Lerp( const auto &a, const auto &b, Float4 t )
 	requires std::convertible_to< decltype( a ), Float4 > { return a + ( b - a ) * t; }
 
-inline Float4 SinPi( Float4 fl ) { return Sin( fl * std::numbers::pi_v< float > ); }
+// Approximation of sin( pi * x ), error is about 0.001
+inline Float4 SinPi( Float4 fl )
+{
+	const Float4 flTurn = fl - 2.0f * Round( fl * 0.5f );
+	const Float4 flCurve = 4.0f * flTurn * ( 1.0f - Abs( flTurn ) );
+	return flCurve * ( 0.775f + 0.225f * Abs( flCurve ) );
+}
 
 // Caps huge values, NaN becomes 0
 constexpr float k_flFarAway = 1e8f;
@@ -348,9 +354,9 @@ public:
 		requires ( access.m_Reads.Has( PARTICLE_ATTRIBUTE_PARTICLE_ID ) )
 	{
 		const Float4 flUp = Unit( where, 0 ) * 2.0f - 1.0f;
-		const Float4 flAround = Unit( where, 1 ) * 2.0f;
+		const Float4 flAround = Unit( where, 1 ) * ( 2 * std::numbers::pi_v< float > );
 		const Float4 flAcross = Sqrt( 1.0f - flUp * flUp );
-		return { flAcross * SinPi( flAround + 0.5f ), flAcross * SinPi( flAround ), flUp };
+		return { flAcross * Cos( flAround ), flAcross * Sin( flAround ), flUp };
 	}
 
 	CLanes Redraw( uint32 nTry ) const
