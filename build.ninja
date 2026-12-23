@@ -44,4 +44,29 @@ build particles.a: isolate $
   out/particles/sheet.o $
   out/particles/step.o
 
-default particles.a
+build out/dmxloader/attribute.o: cxx dmxloader/attribute.cpp
+build out/dmxloader/dmxloader.o: cxx dmxloader/dmxloader.cpp
+build out/dmxloader/element.o: cxx dmxloader/element.cpp
+build out/dmxloader/file_tree.o: cxx dmxloader/file_tree.cpp
+build out/dmxloader/memory.o: cxx dmxloader/memory.cpp
+build out/dmxloader/read_binary.o: cxx dmxloader/read_binary.cpp
+build out/dmxloader/read_text.o: cxx dmxloader/read_text.cpp
+build out/dmxloader/structure.o: cxx dmxloader/structure.cpp
+build out/dmxloader/time.o: cxx dmxloader/time.cpp
+build out/dmxloader/warning.o: cxx dmxloader/warning.cpp
+build out/dmxloader/write_binary.o: cxx dmxloader/write_binary.cpp
+build out/dmxloader/write_text.o: cxx dmxloader/write_text.cpp
+
+build dmxloader.a: isolate $
+  out/dmxloader/attribute.o $
+  out/dmxloader/dmxloader.o $
+  out/dmxloader/element.o $
+  out/dmxloader/file_tree.o $
+  out/dmxloader/memory.o $
+  out/dmxloader/read_binary.o $
+  out/dmxloader/read_text.o $
+  out/dmxloader/structure.o $
+  out/dmxloader/time.o $
+  out/dmxloader/warning.o $
+  out/dmxloader/write_binary.o $
+  out/dmxloader/write_text.o
