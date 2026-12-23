@@ -191,10 +191,12 @@ namespace constraints
 				const Float4x3 vecInto = hit.m_vecNormal * Dot( vecStep, hit.m_vecNormal );
 				const Float4x3 vecNewStep = ( vecStep - vecInto * 2.0f ) * m_flBounce + ( vecStep - vecInto ) * m_flSlide;
 				constexpr float k_flOffSurface = 1 / 32.0f;
-				const Float4x3 vecContact = p[PREV_XYZ] + vecStep * hit.m_flFraction + hit.m_vecNormal * k_flOffSurface;
+				const Float4x3 vecPush = hit.m_vecNormal * k_flOffSurface;
+				const Float4x3 vecContact = p[PREV_XYZ] + vecStep * hit.m_flFraction + vecPush;
 				p.MoveTo( vecContact + vecNewStep * ( 1.0f - hit.m_flFraction ), collided );
+				// the small push counts as movement on purpose
 				if ( ChangesSpeed() )
-					p[PREV_XYZ] = Select( collided, p[XYZ] - vecNewStep, p[PREV_XYZ] );
+					p[PREV_XYZ] = Select( collided, p[XYZ] - vecPush - vecNewStep, p[PREV_XYZ] );
 			}
 		}
 
