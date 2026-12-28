@@ -5094,7 +5094,7 @@ index 17523660e406431b3b45555b0a0a72e605687292..ad2a20f6928b99ae2b2ea04b796ffc67
  	return m_Name;
  }
 diff --git a/src/public/dmxloader/dmxelement.h b/src/public/dmxloader/dmxelement.h
-index c4aadd8ac931f900db67b4b148f473fc28c553d6..6491305413503f1930889d4586343d664f9826e4 100644
+index c4aadd8ac931f900db67b4b148f473fc28c553d6..f3020c365b8933e9df2ce24218f5807d18e1ed97 100644
 --- a/src/public/dmxloader/dmxelement.h
 +++ b/src/public/dmxloader/dmxelement.h
 @@ -28,11 +28,24 @@ class CDmxAttributeLess
@@ -5275,7 +5275,7 @@ index c4aadd8ac931f900db67b4b148f473fc28c553d6..6491305413503f1930889d4586343d66
 +	}														\
 +	DmxElementUnpackStructure_t *_structName::_varName = _namespace##_structName##_UnpackInit::s_pUnpack;  \
 +
-+#ifdef PLATFORM_POSIX
++#ifdef POSIX
 +#define PRAGMA_DISABLE_4310
 +#define PRAGMA_ENABLE_4310
 +#else
