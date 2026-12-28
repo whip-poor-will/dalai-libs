@@ -433,7 +433,9 @@ void CParticleSystemMgr::DrawRenderCache( bool bShadowDepth )
 			}
 			meshBuilder.End();
 			pMesh->Draw();
+#ifdef SDK2013
 			TallyParticlesRendered( batch.m_nVertCount, batch.m_nIndexCount );
+#endif
 		}
 	}
 	ResetRenderCache();

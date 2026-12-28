@@ -1405,6 +1405,7 @@ namespace initializers
 		}
 	};
 
+#ifdef SDK2013
 	class [[=Operator_t { "Assign target CP" }, =OrderFree_t {}, =Writes_t { CONTROL_POINT_INDEX }]] CAssignTarget : public CParticleInitializerOperatorInstance
 	{
 	public:
@@ -1502,6 +1503,7 @@ namespace initializers
 			return std::isfinite( flWeight ) ? std::max( flWeight, 0.0f ) : 0;
 		}
 	};
+#endif
 
 	class [[=Operator_t { "Remap Distance to Control Point to Vector" }, =Layered_t {}, =Reads_t { XYZ }]] CInitVectorFromDistance : public CParticleInitializerOperatorInstance
 	{

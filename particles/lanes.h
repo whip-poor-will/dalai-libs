@@ -43,7 +43,9 @@ namespace attributes
 	constexpr Attribute_t< PARTICLE_ATTRIBUTE_NORMAL > NORMAL;
 	constexpr Attribute_t< PARTICLE_ATTRIBUTE_GLOW_RGB > GLOW_RGB;
 	constexpr Attribute_t< PARTICLE_ATTRIBUTE_GLOW_ALPHA > GLOW_ALPHA;
+#ifdef SDK2013
 	constexpr Attribute_t< PARTICLE_ATTRIBUTE_CONTROL_POINT_INDEX > CONTROL_POINT_INDEX;
+#endif
 }
 
 struct AttributeSet_t
@@ -192,7 +194,6 @@ inline Float4x3 RotateAbout( const Float4x3 &v, const Float4x3 &vecAxis, Float4 
 	const Float4 flCos = Cos( flAngle );
 	return v * flCos + Cross( vecAxis, v ) * Sin( flAngle ) + vecAxis * ( Dot( vecAxis, v ) * ( 1.0f - flCos ) );
 }
-static_assert( alignof( fltx4 ) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__ );
 
 constexpr bool IsVectorAttribute( int nAttribute )
 {

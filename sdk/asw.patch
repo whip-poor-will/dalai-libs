@@ -1,0 +1,192 @@
+diff --git a/src/public/mathlib/mathlib.h b/src/public/mathlib/mathlib.h
+index 1895b09f3e73bd7dec076179fdd78001011d646b..187d2b42a57bcf6243a3007b4417920e893f4448 100644
+--- a/src/public/mathlib/mathlib.h
++++ b/src/public/mathlib/mathlib.h
+@@ -1239,7 +1239,7 @@ FORCEINLINE int Float2Int( float a )
+ 	{
+ 		fld    a					// push 'a' onto the FP stack
+ 		fnstcw CtrlwdHolder		// store FPU control word
+-		movzx  eax, CtrlwdHolder	// move and zero extend word into eax
++		movzx  eax, word ptr CtrlwdHolder	// move and zero extend word into eax
+ 		and    eax, 0xFFFFF3FF	// set all bits except rounding bits to 1
+ 		or     eax, 0x00000C00	// set rounding mode bits to round towards zero
+ 		mov    CtrlwdSetter, eax	// Prepare to set the rounding mode -- prepare to enter plaid!
+@@ -1269,7 +1269,7 @@ inline int Floor2Int( float a )
+    {
+       fld    a					// push 'a' onto the FP stack
+       fnstcw CtrlwdHolder		// store FPU control word
+-      movzx  eax, CtrlwdHolder	// move and zero extend word into eax
++      movzx  eax, word ptr CtrlwdHolder	// move and zero extend word into eax
+       and    eax, 0xFFFFF3FF	// set all bits except rounding bits to 1
+       or     eax, 0x00000400	// set rounding mode bits to round down
+       mov    CtrlwdSetter, eax	// Prepare to set the rounding mode -- prepare to enter plaid!
+@@ -1327,7 +1327,7 @@ inline int Ceil2Int( float a )
+    {
+       fld    a					// push 'a' onto the FP stack
+       fnstcw CtrlwdHolder		// store FPU control word
+-      movzx  eax, CtrlwdHolder	// move and zero extend word into eax
++      movzx  eax, word ptr CtrlwdHolder	// move and zero extend word into eax
+       and    eax, 0xFFFFF3FF	// set all bits except rounding bits to 1
+       or     eax, 0x00000800	// set rounding mode bits to round down
+       mov    CtrlwdSetter, eax	// Prepare to set the rounding mode -- prepare to enter plaid!
+diff --git a/src/public/mathlib/ssemath.h b/src/public/mathlib/ssemath.h
+index 7f35ee3beae2d2db2c35d8d5457eba8f0d55dee8..ab6a2b1ddd0fe8c1867017444947cc6629c7bc30 100644
+--- a/src/public/mathlib/ssemath.h
++++ b/src/public/mathlib/ssemath.h
+@@ -218,7 +218,7 @@ extern const int32 ALIGN16 g_SIMD_EveryOtherMask[];				// 0, ~0, 0, ~0
+ template<class T>
+ inline T *AlignPointer(void * ptr)
+ {
+-	unsigned temp = ptr;
++	unsigned temp = (unsigned)ptr;
+ 	temp = ALIGN_VALUE(temp, sizeof(T));
+ 	return (T *)temp;
+ }
+diff --git a/src/public/particles/particles.h b/src/public/particles/particles.h
+index f2ddde7a7648411aed6da4acd77fd10524377de5..7283e6c758ec1f629d9f0d084c6877911215fd72 100644
+--- a/src/public/particles/particles.h
++++ b/src/public/particles/particles.h
+@@ -541,6 +541,7 @@ public:
+ 	// Cache/uncache materials used by particle systems
+ 	void PrecacheParticleSystem( int nStringNumber, const char *pName );
+ 	void UncacheAllParticleSystems();
++	void RecreateDictionary();
+ 
+ 
+ 	// Sets the last simulation time, used for particle system sleeping logic
+@@ -1713,12 +1714,14 @@ public:
+ 	fltx4 *GetInitialM128AttributePtrForWrite( int nAttribute, size_t *pStrideOut );
+ 
+ 	void Simulate( float dt );
++	void Simulate( float dt, bool updateBboxOnly );
++	bool HasMoved() const;
+ 	void SkipToTime( float t );
+ 
+ 	// the camera objetc may be compared for equality against control point objects
+ 	void Render( IMatRenderContext *pRenderContext, const Vector4D &vecDiffuseModulation, bool bTranslucentOnly = false, void *pCameraObject = NULL );
+ 
+-	bool IsValid( void ) const { return m_pDef != NULL; }
++	bool IsValid( void ) const { return m_pDef.GetObject() != NULL; }
+ 
+ 	// this system and all children are valid
+ 	bool IsFullyValid( void ) const;
+diff --git a/src/public/tier1/UtlStringMap.h b/src/public/tier1/UtlStringMap.h
+index 7176e1e4b809a65c60f52fc6f7eb876770fdbad8..70ae414fb96c371aafb4ea86030ed5b3faa2ea06 100644
+--- a/src/public/tier1/UtlStringMap.h
++++ b/src/public/tier1/UtlStringMap.h
+@@ -47,7 +47,7 @@ public:
+ 
+ 	bool Defined( const char *pString ) const
+ 	{
+-		return m_SymbolTable.Find( pString ) != UTL_INVAL_SYMBOL;
++		return m_SymbolTable.Find( pString ).IsValid();
+ 	}
+ 
+ 	UtlSymId_t Find( const char *pString ) const
+diff --git a/src/public/tier1/timeutils.h b/src/public/tier1/timeutils.h
+index 85fb33438b7b02ec2df5733e10c9931a5d57767b..1f84430af7b8188b12dc7b2dd114759166d53037 100644
+--- a/src/public/tier1/timeutils.h
++++ b/src/public/tier1/timeutils.h
+@@ -135,8 +135,8 @@ public:
+ 
+ 	// helper functions
+ 
+-	friend float GetFractionOfTimeBetween( DmeTime_t t, DmeTime_t start, DmeTime_t end, bool bClamp = false );
+-	friend float GetFractionOfTime( DmeTime_t t, DmeTime_t duration, bool bClamp = false );
++	friend float GetFractionOfTimeBetween( DmeTime_t t, DmeTime_t start, DmeTime_t end, bool bClamp );
++	friend float GetFractionOfTime( DmeTime_t t, DmeTime_t duration, bool bClamp );
+ 	friend int FrameForTime( DmeTime_t t, DmeFramerate_t framerate );
+ 
+ 
+@@ -162,6 +162,9 @@ private:
+ 	int m_tms;
+ };
+ 
++float GetFractionOfTimeBetween( DmeTime_t t, DmeTime_t start, DmeTime_t end, bool bClamp = false );
++float GetFractionOfTime( DmeTime_t t, DmeTime_t duration, bool bClamp = false );
++
+ class CUtlBuffer;
+ bool Serialize( CUtlBuffer &buf, const DmeTime_t &src );
+ bool Unserialize( CUtlBuffer &buf, DmeTime_t &dest );
+diff --git a/src/public/tier1/utlblockmemory.h b/src/public/tier1/utlblockmemory.h
+index 14186ac4f14100d0d1cefe5bcb2c10bf55fbcb11..9209409cf35c8eac7c62ae699b40b26a6c5785f1 100644
+--- a/src/public/tier1/utlblockmemory.h
++++ b/src/public/tier1/utlblockmemory.h
+@@ -137,8 +137,8 @@ void CUtlBlockMemory<T,I>::Swap( CUtlBlockMemory< T, I > &mem )
+ {
+ 	V_swap( m_pMemory, mem.m_pMemory );
+ 	V_swap( m_nBlocks, mem.m_nBlocks );
+-	V_swap( m_nIndexMask, mem.m_nIndexMask );
+-	V_swap( m_nIndexShift, mem.m_nIndexShift );
++	{ const auto n = m_nIndexMask; m_nIndexMask = mem.m_nIndexMask; mem.m_nIndexMask = n; }
++	{ const auto n = m_nIndexShift; m_nIndexShift = mem.m_nIndexShift; mem.m_nIndexShift = n; }
+ }
+ 
+ 
+diff --git a/src/public/tier1/utllinkedlist.h b/src/public/tier1/utllinkedlist.h
+index 4c28e84231426e6a8bd546ead69fe6077a0b7001..d0b901df49a83e97d1761869f6e5698fe0414aa4 100644
+--- a/src/public/tier1/utllinkedlist.h
++++ b/src/public/tier1/utllinkedlist.h
+@@ -449,7 +449,7 @@ void CUtlLinkedList<T,S,ML,I,M>::PurgeAndDeleteElements()
+ // Node allocation/deallocation
+ //-----------------------------------------------------------------------------
+ template <class T, class S, bool ML, class I, class M>
+-I CUtlLinkedList<T,S,ML,I,M>::AllocInternal( bool multilist ) RESTRICT
++I CUtlLinkedList<T,S,ML,I,M>::AllocInternal( bool multilist )
+ {
+ 	Assert( !multilist || ML );
+ #ifdef MULTILIST_PEDANTIC_ASSERTS
+diff --git a/src/public/tier1/utlobjectreference.h b/src/public/tier1/utlobjectreference.h
+index b69598819df16f9e874022d40de9ce67cf65fc87..151c37a1f909d7d1a9c00297f1bb9ada4e18ec7c 100644
+--- a/src/public/tier1/utlobjectreference.h
++++ b/src/public/tier1/utlobjectreference.h
+@@ -136,11 +136,6 @@ public:
+ 		return ( pOther == m_pObject );
+ 	}	
+ 
+-	FORCEINLINE bool operator==( const CUtlReference& o ) const
+-	{
+-		return ( o.m_pObject == m_pObject );
+-	}	
+-
+ public:
+ 	CUtlReference *m_pNext;
+ 	CUtlReference *m_pPrev;
+diff --git a/src/public/tier1/utlsoacontainer.h b/src/public/tier1/utlsoacontainer.h
+index 7d3cd895406d10e3dfab03d8be0babb6f167ab44..967c585832b71ca88e0d0b1516c40ee72143f003 100644
+--- a/src/public/tier1/utlsoacontainer.h
++++ b/src/public/tier1/utlsoacontainer.h
+@@ -441,13 +441,13 @@ class CSOAAttributeReference;
+ 
+ // define binary op class to allow this construct without temps:
+ // dest( FBM_ATTR_RED ) = src( FBM_ATTR_BLUE ) + src( FBM_ATTR_GREEN )
+-template<BINARYSIMDFUNCTION fn> class CSOAAttributeReferenceBinaryOp
++template<BINARYSIMDFUNCTION fn, class Reference_t = CSOAAttributeReference> class CSOAAttributeReferenceBinaryOp
+ {
+ public:
+-	CSOAAttributeReference m_opA;
+-	CSOAAttributeReference m_opB;
++	Reference_t m_opA;
++	Reference_t m_opB;
+ 
+-	CSOAAttributeReferenceBinaryOp( CSOAAttributeReference const &a, CSOAAttributeReference const & b )
++	CSOAAttributeReferenceBinaryOp( Reference_t const &a, Reference_t const & b )
+ 	{
+ 		a.CopyTo( m_opA );
+ 		b.CopyTo( m_opB );
+diff --git a/src/public/tier1/utlvector.h b/src/public/tier1/utlvector.h
+index 18074851cf5b8709b60d8813e45cc106843b4a97..3db59cd58cb4fa68238a4d063d41f07b78d41331 100644
+--- a/src/public/tier1/utlvector.h
++++ b/src/public/tier1/utlvector.h
+@@ -70,6 +70,11 @@ public:
+ 
+ 	// Returns the number of elements in the vector
+ 	int Count() const;
++	bool IsEmpty() const					{ return m_Size == 0; }
++	T* begin()								{ return Base(); }
++	T* end()								{ return Base() + m_Size; }
++	const T* begin() const					{ return Base(); }
++	const T* end() const					{ return Base() + m_Size; }
+ 
+ 	// Is element index valid?
+ 	bool IsValidIndex( int i ) const;

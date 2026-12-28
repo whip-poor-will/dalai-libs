@@ -77,8 +77,7 @@ std::string_view CBinaryReader::TakeBytes( size_t nCount )
 std::string_view CBinaryReader::TakeText()
 {
 	const std::string_view text = TakeBytes( std::min( m_Rest.find( '\0' ), m_Rest.size() ) );
-	TakeBytes( 1 );
-	return text;
+	return TakeBytes( 1 ).empty() ? "" : text;
 }
 
 template < class T >
@@ -118,14 +117,11 @@ CUtlSymbolLarge CBinaryReader::TakeName()
 CUtlString CBinaryReader::TakeSharedText()
 {
 	if ( m_nVersion < 4 )
-	{
-		const std::string_view text = TakeText();
-		return CUtlString( text.data(), text.size() );
-	}
+		return CUtlString( TakeText().data() );
 	const TableString_t text = TakeTableString( m_nVersion >= 5 );
 	m_nCopiedBytes += text.m_nLength;
 	if ( !TooManyCopies( m_nCopiedBytes, m_nFileSize ) )
-		return CUtlString( text.m_Symbol.String(), text.m_nLength );
+		return CUtlString( text.m_Symbol.String() );
 	Fail( "is damaged: it uses the same long strings too often" );
 	return {};
 }
@@ -156,10 +152,7 @@ T CBinaryReader::TakeValue( bool bInArray, bool bObjectId )
 		return Take< char >() != 0;
 	else if constexpr ( std::is_same_v< T, CUtlString > )
 	{
-		if ( !bInArray )
-			return TakeSharedText();
-		const std::string_view text = TakeText();
-		return CUtlString( text.data(), text.size() );
+		return bInArray ? CUtlString( TakeText().data() ) : TakeSharedText();
 	}
 	else if constexpr ( std::is_same_v< T, CUtlBinaryBlock > )
 	{

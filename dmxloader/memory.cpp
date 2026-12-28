@@ -4,6 +4,7 @@
 #include "warning.h"
 
 #include "dmxloader/dmxloader.h"
+#include "mathlib/ssemath.h"
 
 #include <algorithm>
 #include <list>
@@ -52,7 +53,7 @@ static CThreadMemory &ThreadMemory()
 void *Allocate( size_t nSize )
 {
 	// max_align_t is only 8 on Windows, too little for fltx4
-	return ThreadMemory().m_Arenas.back().m_Memory.allocate( std::max< size_t >( nSize, 1 ), __STDCPP_DEFAULT_NEW_ALIGNMENT__ );
+	return ThreadMemory().m_Arenas.back().m_Memory.allocate( std::max< size_t >( nSize, 1 ), alignof( fltx4 ) );
 }
 
 CUtlSymbolLarge MakeSymbol( std::string_view name )

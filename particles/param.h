@@ -164,7 +164,10 @@ consteval DmxElementUnpackStructure_t UnpackField( std::meta::info member, Param
 {
 	const auto type = std::meta::type_of( member );
 	const auto nSize = std::meta::size_of( IsNamedIndex( type ) ? std::meta::type_of( MembersOf( type ).front() ) : type );
-	return { param.m_pszName, param.m_pszDefault, DmxTypeOf( type ), int( std::meta::offset_of( member ).bytes ), int( nSize ), param.m_pszEditorHint };
+	DmxElementUnpackStructure_t field { param.m_pszName, param.m_pszDefault, DmxTypeOf( type ), int( std::meta::offset_of( member ).bytes ), int( nSize ) };
+	field.m_pUserData = param.m_pszEditorHint;
+	field.m_nBitOffset = NO_BIT_OFFSET;
+	return field;
 }
 
 consteval std::vector< DmxElementUnpackStructure_t > CommonOperatorFields()
@@ -207,7 +210,9 @@ consteval std::vector< DmxElementUnpackStructure_t > VisibilityFields()
 		UnpackField( ^^In::m_flRadiusScaleMin, { "Visibility Radius Scale minimum", "1" } ),
 		UnpackField( ^^In::m_flRadiusScaleMax, { "Visibility Radius Scale maximum", "1" } ),
 		UnpackField( ^^In::m_flRadiusScaleFOVBase, { "Visibility Radius FOV Scale base", "0" } ), // ASW, won't appear in TF2 PET
+#ifdef SDK2013
 		UnpackField( ^^In::m_flCameraBias, { "Visibility Camera Depth Bias", "0" } ), // TF2, won't appear in ASW PET
+#endif
 	};
 	for ( auto &field : fields )
 		field.m_nOffset += int( std::meta::offset_of( ^^CParticleRenderOperatorInstance::VisibilityInputs ).bytes );

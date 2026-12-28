@@ -269,7 +269,7 @@ void CTextReader::ReadValue( CDmxAttribute *pAttribute, TextType_t type, const T
 {
 	WithValueType( type.m_Type, [&]< class T >()
 	{
-		ParsedValue_t< T > parsed = ParseValue< T >( value.m_Text );
+		ParsedValue_t< T > parsed = ParseValue< T >( value.m_Text.c_str() );
 		if constexpr ( std::is_same_v< T, CUtlBinaryBlock > )
 		{
 			if ( type.m_bObjectId )

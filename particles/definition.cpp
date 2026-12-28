@@ -455,9 +455,12 @@ void CParticleSystemDefinition::UnlinkAllCollections()
 	}
 }
 
+// 32-bit Windows only aligns to 8
+static constexpr std::align_val_t k_OperatorAlignment { alignof( fltx4 ) };
+
 void *CParticleOperatorInstance::operator new( size_t nSize )
 {
-	return std::memset( ::operator new( nSize ), 0, nSize );
+	return std::memset( ::operator new( nSize, k_OperatorAlignment ), 0, nSize );
 }
 
 void *CParticleOperatorInstance::operator new( size_t nSize, int, const char *, int )
@@ -467,12 +470,12 @@ void *CParticleOperatorInstance::operator new( size_t nSize, int, const char *, 
 
 void CParticleOperatorInstance::operator delete( void *pData )
 {
-	::operator delete( pData );
+	::operator delete( pData, k_OperatorAlignment );
 }
 
 void CParticleOperatorInstance::operator delete( void *pData, int, const char *, int )
 {
-	::operator delete( pData );
+	operator delete( pData );
 }
 
 void CParticleOperatorInstance::CheckForFastPath()

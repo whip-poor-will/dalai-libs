@@ -746,9 +746,11 @@ namespace operators
 		[[=Param_t { "first particle to copy", "0" }, =Clamp_t { 0, MAX_PARTICLES_IN_A_SYSTEM }]] int m_nFirstParticle;
 		[[=Param_t { "set orientation", "0" }]] bool m_bOrientation;
 		[[=Param_t { "Set cp orientation for particles", "0" }]] bool m_bOrientationToo;
+#ifdef SDK2013
 		[[=Param_t { "Set cp density for particles", "0" }]] bool m_bDensity;
 		[[=Param_t { "Set cp velocity for particles", "0" }]] bool m_bVelocity;
 		[[=Param_t { "Set cp radius for particles", "0" }]] bool m_bRadius;
+#endif
 
 		void Run( auto particles, const CStep &step ) const
 		{
@@ -768,12 +770,14 @@ namespace operators
 		{
 			child.SetControlPoint( nControlPoint, p[XYZ].Lane( nLane ) );
 			Vector vecVelocity = VelocityOf( p, step.m_flDt ).Lane( nLane );
+#ifdef SDK2013
 			if ( m_bDensity )
 				child.SetControlPointDensity( nControlPoint, p[ALPHA][nLane] );
 			if ( m_bVelocity )
 				child.SetControlPointVelocity( nControlPoint, vecVelocity );
 			if ( m_bRadius )
 				child.SetControlPointRadius( nControlPoint, p[RADIUS][nLane] );
+#endif
 			if ( ( m_bOrientation || m_bOrientationToo ) && VectorNormalize( vecVelocity ) > 0 )
 			{
 				Vector vecRight, vecUp;
@@ -1679,6 +1683,7 @@ namespace operators
 		}
 	};
 
+#ifdef SDK2013
 	class [[=Operator_t { "Movement Follow CP" }, =Writes_t { XYZ, PREV_XYZ, RADIUS, LIFE_DURATION }, =Reads_t { CONTROL_POINT_INDEX }]]
 		CMovementFollow : public CParticleOperatorInstance
 	{
@@ -1711,6 +1716,7 @@ namespace operators
 			}
 		}
 	};
+#endif
 
 	class [[=Operator_t { "Movement Lock to Saved Position Along Path" }, =Writes_t { XYZ, PREV_XYZ }, =Reads_t { CREATION_TIME, HITBOX_RELATIVE_XYZ }]]
 		CMovementLockToSavedPosition : public CParticleOperatorInstance

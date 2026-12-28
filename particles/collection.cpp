@@ -70,22 +70,22 @@ CWorldCollideContextData &SharedCache( CParticleCollection *pParticles )
 
 void *CParticleCollection::operator new( size_t nSize )
 {
-	return ::operator new( nSize );
+	return ::operator new( nSize, std::align_val_t( alignof( CParticleCollection ) ) );
 }
 
 void *CParticleCollection::operator new( size_t nSize, int, const char *, int )
 {
-	return ::operator new( nSize );
+	return operator new( nSize );
 }
 
 void CParticleCollection::operator delete( void *pData )
 {
-	::operator delete( pData );
+	::operator delete( pData, std::align_val_t( alignof( CParticleCollection ) ) );
 }
 
 void CParticleCollection::operator delete( void *pData, int, const char *, int )
 {
-	::operator delete( pData );
+	operator delete( pData );
 }
 
 void CParticleCollection::LinkIntoDefList()
@@ -1013,3 +1013,19 @@ void CParticleCollection::BloatBoundsUsingControlPoint()
 		}
 	} );
 }
+
+#ifndef SDK2013
+// ASW's client doesn't link without these
+void CParticleSnapshot::Purge()
+{
+	m_pContainer = nullptr;
+	std::ranges::fill( m_ParticleAttributeToContainerAttribute, -1 );
+	std::ranges::fill( m_ContainerAttributeToParticleAttribute, -1 );
+}
+
+bool CParticleSnapshot::Unserialize( const char *pFullPath )
+{
+	Warning( "Particle snapshots are not supported, \"%s\" is not loaded\n", pFullPath );
+	return false;
+}
+#endif

@@ -99,7 +99,9 @@ namespace renderers
 				write( meshBuilder, nFirst + i, i * nVerticesEach );
 			meshBuilder.End();
 			pMesh->Draw();
+#ifdef SDK2013
 			g_pParticleSystemMgr->TallyParticlesRendered( nCount * nVerticesEach, nCount * nIndicesEach );
+#endif
 		}
 	}
 
@@ -216,9 +218,11 @@ namespace renderers
 
 		Vector Biased( const Vector &vecPosition, const Vector &vecCamera ) const
 		{
-			return VisibilityInputs.m_flCameraBias != 0
-				? vecPosition + ( vecCamera - vecPosition ).Normalized() * VisibilityInputs.m_flCameraBias
-				: vecPosition;
+#ifdef SDK2013
+			if ( VisibilityInputs.m_flCameraBias != 0 )
+				return vecPosition + ( vecCamera - vecPosition ).Normalized() * VisibilityInputs.m_flCameraBias;
+#endif
+			return vecPosition;
 		}
 
 		void PrepareMaterial( IMaterial *pMaterial, CParticleCollection *pParticles ) const

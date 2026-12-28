@@ -193,7 +193,9 @@ public:
 	bool KnowsHitboxes( ControlPoint_t controlPoint ) const;
 	// Stays the same for as long as the effect lives
 	int RandomInt( int nFirst, int nLast ) const { return PickWhole( ( Mix( m_nStream ) >> 8 ) * 0x1p-24f, nFirst, nLast )[0]; }
+#ifdef SDK2013
 	int TargetControlPoint() const { return m_pParticles->GetControlPointIndex(); }
+#endif
 	float SequenceSeconds( int nSequence, float flFramesPerSecond ) const;
 	const CSheet *Sheet() const;
 	ImpactCache_t *Impacts( bool bOfParent ) const;

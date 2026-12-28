@@ -79,7 +79,7 @@ public:
 	ParticleOperatorId_t GetId() const override { return OPERATOR_GENERIC; }
 	uint32 GetFilter() const override { return 0; }
 	bool IsObsolete() const override { return false; }
-	size_t GetClassSize() const override { return sizeof( ParticleChildrenInfo_t ); }
+	size_t GetClassSize() const { return sizeof( ParticleChildrenInfo_t ); }
 
 	const DmxElementUnpackStructure_t *GetUnpackStructure() const override
 	{
@@ -141,10 +141,12 @@ CParticleSystemMgr::CParticleSystemMgr()
 	m_flSimFallbackBaseMultiplier = 1;
 	m_flSimThresholdMs = std::numeric_limits< float >::infinity();
 	m_nCPULevel = m_nGPULevel = 0;
+#ifdef SDK2013
 	m_nParticleIndexCount = m_nParticleVertexCount = 0;
 	m_fParticleCountScaling = 1;
 	m_bFrameWarningNeeded = false;
 	std::ranges::fill( m_nParticleVertexCountHistory, 0 );
+#endif
 }
 
 CParticleSystemMgr::~CParticleSystemMgr()
@@ -607,7 +609,7 @@ bool CParticleSystemMgr::OverrideEffectParameter( const char *pEffect, const cha
 	return true;
 }
 
-static constexpr const char *k_AttributeNames[MAX_PARTICLE_ATTRIBUTES] = {
+static constexpr const char *k_AttributeNames[] = {
 	"XYZ", "LIFE_DURATION", "PREV_XYZ", "RADIUS", "ROTATION", "ROTATION_SPEED", "TINT_RGB", "ALPHA", "CREATION_TIME",
 	"SEQUENCE_NUMBER", "TRAIL_LENGTH", "PARTICLE_ID", "YAW", "SEQUENCE_NUMBER1", "HITBOX_INDEX", "HITBOX_RELATIVE_XYZ",
 	"ALPHA2", "TRACE_P0", "TRACE_P1", "TRACE_HIT_T", "TRACE_HIT_NORMAL", "NORMAL", "GLOW_RGB", "GLOW_ALPHA",
@@ -639,7 +641,7 @@ const char *CParticleSystemMgr::GetParticleFieldName( int nField ) const
 {
 	static constexpr const char *k_Labels[MAX_PARTICLE_ATTRIBUTES] = { "Position", "Life Duration", "Position Previous", "Radius", "Roll", "Roll Speed", "Color", "Alpha",
 		"Creation Time", "Sequence Number", "Trail Length", "Particle ID", "Yaw", "Sequence Number 1", "Hitbox Index", nullptr, "Alpha Alternate",
-		nullptr, nullptr, nullptr, nullptr, "Normal", "Glow RGB", "Glow Alpha", nullptr }; // Normal and Glow are ASW, won't appear in TF2 PET
+		nullptr, nullptr, nullptr, nullptr, "Normal", "Glow RGB", "Glow Alpha" }; // Normal and Glow are ASW, won't appear in TF2 PET
 	return nField >= 0 && nField < MAX_PARTICLE_ATTRIBUTES ? k_Labels[nField] : nullptr;
 }
 
@@ -678,11 +680,13 @@ static constexpr int k_nThrottleTo = 40000;
 void CParticleSystemMgr::SetLastSimulationTime( float flTime )
 {
 	m_flLastSimulationTime = flTime;
+#ifdef SDK2013
 	std::shift_right( std::begin( m_nParticleVertexCountHistory ), std::end( m_nParticleVertexCountHistory ), 1 );
 	m_nParticleVertexCountHistory[0] = std::exchange( m_nParticleVertexCount, 0 );
 	m_nParticleIndexCount = 0;
 	const float flOver = float( Debug_GetTotalParticleCount() - k_nThrottleFrom ) / ( k_nThrottleTo - k_nThrottleFrom );
 	m_fParticleCountScaling = 1 - std::clamp( flOver, 0.0f, 1.0f );
+#endif
 }
 
 float CParticleSystemMgr::GetLastSimulationTime() const
@@ -690,6 +694,7 @@ float CParticleSystemMgr::GetLastSimulationTime() const
 	return m_flLastSimulationTime;
 }
 
+#ifdef SDK2013
 int CParticleSystemMgr::Debug_GetTotalParticleCount() const
 {
 	return std::ranges::max( m_nParticleVertexCountHistory );
@@ -717,6 +722,7 @@ void CParticleSystemMgr::TallyParticlesRendered( int nVertices, int nIndices )
 	m_nParticleIndexCount += nIndices;
 	m_bFrameWarningNeeded |= m_nParticleVertexCount > k_nTooManyVertices;
 }
+#endif
 
 void CParticleSystemMgr::SetLastSimulationDuration( float flDuration )
 {

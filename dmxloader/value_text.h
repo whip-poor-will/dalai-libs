@@ -91,11 +91,12 @@ bool TakeNumbers( std::string_view &text, auto numbers )
 
 // Strings are taken as they are. Elements have no text of their own
 template < class T >
-ParsedValue_t< T > ParseValue( std::string_view text )
+ParsedValue_t< T > ParseValue( const char *pszText )
 {
+	std::string_view text = pszText;
 	ParsedValue_t< T > parsed;
 	if constexpr ( std::is_same_v< T, CUtlString > )
-		parsed = { CUtlString( text.data(), text.size() ), true };
+		parsed = { CUtlString( pszText ), true };
 	else if constexpr ( std::is_same_v< T, CUtlBinaryBlock > )
 		parsed = ParseHex( text );
 	else if constexpr ( std::is_same_v< T, bool > || std::is_same_v< T, int > )
