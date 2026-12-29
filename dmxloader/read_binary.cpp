@@ -92,7 +92,7 @@ T CBinaryReader::Take()
 int CBinaryReader::TakeCount( size_t nLeastBytes )
 {
 	const int nCount = Take< int >();
-	if ( nCount >= 0 && nCount * nLeastBytes <= m_Rest.size() )
+	if ( nCount >= 0 && nCount <= m_Rest.size() / nLeastBytes )
 		return nCount;
 	Fail( std::format( "is damaged: there cannot be {} of something in the rest of the file", nCount ) );
 	return 0;
@@ -220,7 +220,6 @@ void CBinaryReader::ReadValue( CDmxAttribute *pAttribute )
 		CUtlVector< T > &values = pAttribute->GetArrayForEdit< T >();
 		// Another attribute of the same name may have been here before
 		values.RemoveAll();
-		values.EnsureCapacity( nCount );
 		for ( int i = 0; i < nCount && !Failed(); i++ )
 			values.AddToTail( TakeValue< T >( true, bObjectId ) );
 	} );
