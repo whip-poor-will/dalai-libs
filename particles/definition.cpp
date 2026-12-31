@@ -206,6 +206,8 @@ void CParticleSystemDefinition::ParseOperators( const char *pszList, ParticleFun
 
 	for ( const CDmxElement *pOperator : pElement->GetArray< CDmxElement * >( pszList ) )
 	{
+		if ( operators.Count() >= 256 )
+			break;
 		if ( !pOperator )
 			continue;
 		const char *pszName = CurrentOperatorName( pOperator->GetValueString( "functionName" ) );
