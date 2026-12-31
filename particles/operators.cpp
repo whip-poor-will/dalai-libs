@@ -1776,5 +1776,5 @@ namespace operators
 
 void RegisterSimulationOperators( CParticleSystemMgr *pManager )
 {
-	RegisterOperators< CBuiltinOperator, ^^operators >( pManager, FUNCTION_OPERATOR );
+	RegisterOperators< CBuiltinOperator >( pManager, FUNCTION_OPERATOR, [] { return ^^operators; } );
 }

@@ -391,7 +391,7 @@ private:
 
 	void ForEachField( auto callback ) const
 	{
-		ForEachParam< const T >( *this, [&]< std::meta::info, class Value_t >( const Value_t &value )
+		ForEachParam< const T >( *this, [&]< class Value_t >( const Value_t &value, auto )
 		{
 			if constexpr ( requires { value.k_bWritten; } )
 				callback( value );
@@ -402,7 +402,7 @@ private:
 	uint64 ControlPoints() const
 	{
 		uint64 nMask = 0;
-		ForEachParam< const T >( *this, [&]< std::meta::info, class Value_t >( const Value_t &value )
+		ForEachParam< const T >( *this, [&]< class Value_t >( const Value_t &value, auto )
 		{
 			if constexpr ( std::is_base_of_v< Kind_t, Value_t > )
 				nMask |= value.Mask();
@@ -635,10 +635,10 @@ consteval std::optional< Operator_t > OperatorAnnotation( std::meta::info member
 	return std::meta::is_type( member ) ? FindAnnotation< Operator_t >( member ) : std::nullopt;
 }
 
-template < template < class > class Wrapper, std::meta::info operators >
-void RegisterOperators( CParticleSystemMgr *pManager, ParticleFunctionType_t nType )
+template < template < class > class Wrapper >
+void RegisterOperators( CParticleSystemMgr *pManager, ParticleFunctionType_t nType, auto operators )
 {
-	static constexpr auto k_Classes = std::define_static_array( std::meta::members_of( operators, std::meta::access_context::unchecked() ) );
+	static constexpr auto k_Classes = std::define_static_array( std::meta::members_of( operators(), std::meta::access_context::unchecked() ) );
 	template for ( constexpr auto type : k_Classes )
 	{
 		if constexpr ( constexpr auto op = OperatorAnnotation( type ) )

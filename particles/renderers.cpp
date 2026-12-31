@@ -781,5 +781,5 @@ namespace renderers
 
 void RegisterRenderers( CParticleSystemMgr *pManager )
 {
-	RegisterOperators< CBuiltinRenderer, ^^renderers >( pManager, FUNCTION_RENDERER );
+	RegisterOperators< CBuiltinRenderer >( pManager, FUNCTION_RENDERER, [] { return ^^renderers; } );
 }

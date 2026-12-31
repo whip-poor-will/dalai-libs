@@ -10,6 +10,13 @@
 #include <optional>
 #include <string_view>
 #include <vector>
+#ifdef __clang__
+#include "clang.h"
+#else
+#include <experimental/scope>
+#include <inplace_vector>
+#include <simd>
+#endif
 
 struct Param_t
 {
@@ -266,11 +273,19 @@ template < class T, class F >
 void ForEachParam( T &op, F callback )
 {
 	template for ( constexpr auto base : BasesOf( ^^T ) )
+#ifdef __clang__
+	{
+		// bodge, remove when implemented in clang
+		using Base_t = typename [: std::meta::type_of( base ) :];
+		ForEachParam( static_cast< std::conditional_t< std::is_const_v< T >, const Base_t, Base_t > & >( op ), callback );
+	}
+#else
 		ForEachParam( op.[: base :], callback );
+#endif
 	template for ( constexpr auto member : MembersOf( ^^T ) )
 	{
 		if constexpr ( constexpr auto param = FindAnnotation< Param_t >( member ) )
-			callback.template operator()< member >( op.[: member :] );
+			callback( op.[: member :], [] { return member; } );
 		else if constexpr ( IsParamGroup( std::meta::type_of( member ) ) )
 			ForEachParam( op.[: member :], callback );
 	}
@@ -287,11 +302,11 @@ int NameLookup( const NamedIndex_t< lookup > &name )
 template < class T >
 void ValidateParams( T &op )
 {
-	ForEachParam( op, []< std::meta::info member, class Value_t >( Value_t &value )
+	ForEachParam( op, []< class Value_t >( Value_t &value, auto member )
 	{
-		static constexpr Param_t k_Param = *FindAnnotation< Param_t >( member );
+		static constexpr Param_t k_Param = *FindAnnotation< Param_t >( member() );
 		static constexpr int k_nDefault = std::is_base_of_v< IntParam_t, Value_t > ? DefaultInt( k_Param ) : 0;
-		if constexpr ( constexpr auto clamp = FindAnnotation< Clamp_t >( member ) )
+		if constexpr ( constexpr auto clamp = FindAnnotation< Clamp_t >( member() ) )
 			value = value >= clamp->m_flMin ? std::min< float >( value, clamp->m_flMax ) : clamp->m_flMin;
 		else if constexpr ( std::is_base_of_v< ControlPoint_t, Value_t > )
 			value.m_nValue = std::clamp( value.m_nValue, std::min( k_nDefault, 0 ), MAX_PARTICLE_CONTROL_POINTS - 1 );

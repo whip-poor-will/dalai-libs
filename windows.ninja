@@ -1,0 +1,25 @@
+include config.ninja
+
+flags = --target=x86_64-pc-windows-msvc -std=c++26 -freflection-latest -O3 $arch $
+  -fno-math-errno -fno-strict-aliasing -fwrapv -fms-runtime-lib=static -w -ffile-prefix-map=$sdk=. $
+  -DNDEBUG -DWIN32 -D_WIN32 -D_WINDOWS -DWIN64 -D_WIN64 -DCOMPILER_MSVC -DCOMPILER_MSVC64 -DPLATFORM_64BITS -DSDK2013 $
+  -D_CRT_SECURE_NO_DEPRECATE -D_CRT_NONSTDC_NO_DEPRECATE -D_DLL_EXT=.dll -DVPROF_LEVEL=1 $
+  -nostdinc++ -isystem $libcxx/include/c++/v1 $
+  -isystem $sdk/common -isystem $sdk/public $
+  -isystem $sdk/public/tier0 -isystem $sdk/public/tier1 $
+  -idirafter $msvc/include -idirafter $winsdk/ucrt $
+  -idirafter $winsdk/um -idirafter $winsdk/shared
+
+rule cxx
+  command = $clang/clang++ $flags -MD -MF $out.d -c $in -o $out
+  depfile = $out.d
+  deps = gcc
+  description = $in
+
+rule isolate
+  command = PATH=$clang:$$PATH ./isolate.sh $out $in $libcxx/lib/libc++.lib
+  description = $out
+
+obj = out/windows
+lib = lib
+include libs.ninja

@@ -1528,5 +1528,5 @@ namespace initializers
 
 void RegisterInitializers( CParticleSystemMgr *pManager )
 {
-	RegisterOperators< CBuiltinInitializer, ^^initializers >( pManager, FUNCTION_INITIALIZER );
+	RegisterOperators< CBuiltinInitializer >( pManager, FUNCTION_INITIALIZER, [] { return ^^initializers; } );
 }

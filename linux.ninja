@@ -1,0 +1,22 @@
+include config.ninja
+
+flags = -std=c++29 -freflection -fcontracts -fcontract-evaluation-semantic=quick_enforce -fpermissive -O3 $arch $
+  -fno-math-errno -fno-strict-aliasing -fwrapv -fPIC -fvisibility=hidden -fno-gnu-unique -w -ffile-prefix-map=$sdk=. $
+  -D_GLIBCXX_ASSERTIONS -DNDEBUG -DLINUX -D_LINUX -DPOSIX -D_POSIX -DGNUC -DCOMPILER_GCC -DPLATFORM_64BITS -DSDK2013 $
+  -DNO_HOOK_MALLOC -D_DLL_EXT=.so -DVPROF_LEVEL=1 -D_FILE_OFFSET_BITS=64 $
+  -isystem $sdk/common -isystem $sdk/public $
+  -isystem $sdk/public/tier0 -isystem $sdk/public/tier1
+
+rule cxx
+  command = $cxx $flags -MD -MF $out.d -c $in -o $out
+  depfile = $out.d
+  deps = gcc
+  description = $in
+
+rule isolate
+  command = ./isolate.sh $out $in
+  description = $out
+
+obj = out/linux
+lib = a
+include libs.ninja

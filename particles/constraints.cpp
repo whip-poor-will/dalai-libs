@@ -327,5 +327,5 @@ namespace constraints
 
 void RegisterConstraints( CParticleSystemMgr *pManager )
 {
-	RegisterOperators< CBuiltinConstraint, ^^constraints >( pManager, FUNCTION_CONSTRAINT );
+	RegisterOperators< CBuiltinConstraint >( pManager, FUNCTION_CONSTRAINT, [] { return ^^constraints; } );
 }

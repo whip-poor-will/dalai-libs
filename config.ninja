@@ -1,3 +1,9 @@
 cxx = g++
 sdk = /path/to/patched/source-sdk-2013/src
 arch = -march=x86-64-v2
+
+# Windows
+clang = /path/to/clang-p2996/build/bin
+libcxx = /path/to/libcxx/build
+msvc = /path/to/VC/Tools/MSVC/version
+winsdk = /path/to/winsdk/Include/version

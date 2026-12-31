@@ -159,5 +159,5 @@ namespace emitters
 
 void RegisterEmitters( CParticleSystemMgr *pManager )
 {
-	RegisterOperators< CBuiltinEmitter, ^^emitters >( pManager, FUNCTION_EMITTER );
+	RegisterOperators< CBuiltinEmitter >( pManager, FUNCTION_EMITTER, [] { return ^^emitters; } );
 }

@@ -5435,6 +5435,46 @@ index c4aadd8ac931f900db67b4b148f473fc28c553d6..f3020c365b8933e9df2ce24218f5807d
  
  	friend class CDmxSerializer;
  	friend class CDmxSerializerKeyValues2;
+diff --git a/src/public/mathlib/ssemath.h b/src/public/mathlib/ssemath.h
+index afe35dd3758b297162caff21b41d45e349d7c867..bea1c2b978d1881824829bd49fb44a5734db2688 100644
+--- a/src/public/mathlib/ssemath.h
++++ b/src/public/mathlib/ssemath.h
+@@ -1860,7 +1860,7 @@ FORCEINLINE fltx4 ReplicateX4( float flValue )
+ FORCEINLINE float SubFloat( const fltx4 & a, int idx )
+ {
+ 	// NOTE: if the output goes into a register, this causes a Load-Hit-Store stall (don't mix fpu/vpu math!)
+-#ifndef POSIX
++#if !defined( POSIX ) && !defined( __clang__ )
+ 	return a.m128_f32[ idx ];
+ #else
+ 	return (reinterpret_cast<float const *>(&a))[idx];
+@@ -1869,7 +1869,7 @@ FORCEINLINE float SubFloat( const fltx4 & a, int idx )
+ 
+ FORCEINLINE float & SubFloat( fltx4 & a, int idx )
+ {
+-#ifndef POSIX
++#if !defined( POSIX ) && !defined( __clang__ )
+ 	return a.m128_f32[ idx ];
+ #else
+ 	return (reinterpret_cast<float *>(&a))[idx];
+@@ -1883,7 +1883,7 @@ FORCEINLINE uint32 SubFloatConvertToInt( const fltx4 & a, int idx )
+ 
+ FORCEINLINE uint32 SubInt( const fltx4 & a, int idx )
+ {
+-#ifndef POSIX
++#if !defined( POSIX ) && !defined( __clang__ )
+ 	return a.m128_u32[idx];
+ #else
+ 	return (reinterpret_cast<uint32 const *>(&a))[idx];
+@@ -1892,7 +1892,7 @@ FORCEINLINE uint32 SubInt( const fltx4 & a, int idx )
+ 
+ FORCEINLINE uint32 & SubInt( fltx4 & a, int idx )
+ {
+-#ifndef POSIX
++#if !defined( POSIX ) && !defined( __clang__ )
+ 	return a.m128_u32[idx];
+ #else
+ 	return (reinterpret_cast<uint32 *>(&a))[idx];
 diff --git a/src/public/particles/particles.h b/src/public/particles/particles.h
 index d018ed907db8410c6ee62b788504ea5c445415e8..1921bc448e1adb0cd188b6aeac640286494554d3 100644
 --- a/src/public/particles/particles.h
@@ -8490,6 +8530,26 @@ index 0000000000000000000000000000000000000000..2b7a10502bf95a61624cd62ebb9c853a
 +
 +
 +#endif // TIMEUTILS_H
+diff --git a/src/public/tier1/utlblockmemory.h b/src/public/tier1/utlblockmemory.h
+index 8d86c59e8395a791115ce8796a8c69f094f2ee80..f6a9de49436704b23c2d79971a62046f86318523 100644
+--- a/src/public/tier1/utlblockmemory.h
++++ b/src/public/tier1/utlblockmemory.h
+@@ -137,8 +137,13 @@ void CUtlBlockMemory<T,I>::Swap( CUtlBlockMemory< T, I > &mem )
+ {
+ 	V_swap( m_pMemory, mem.m_pMemory );
+ 	V_swap( m_nBlocks, mem.m_nBlocks );
+-	V_swap( m_nIndexMask, mem.m_nIndexMask );
+-	V_swap( m_nIndexShift, mem.m_nIndexShift );
++	int nIndexMask = m_nIndexMask;
++	m_nIndexMask = mem.m_nIndexMask;
++	mem.m_nIndexMask = nIndexMask;
++
++	int nIndexShift = m_nIndexShift;
++	m_nIndexShift = mem.m_nIndexShift;
++	mem.m_nIndexShift = nIndexShift;
+ }
+ 
+ 
 diff --git a/src/public/tier1/utlobjectreference.h b/src/public/tier1/utlobjectreference.h
 index da9d30334e1f5138214c4e245c9ac19b6585eb49..1e199bcbbf10e5515016fd216d81b2378ab80e9e 100644
 --- a/src/public/tier1/utlobjectreference.h

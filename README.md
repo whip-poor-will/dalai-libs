@@ -25,7 +25,7 @@ Building from scratch is really annoying right now and I'll change this as soon 
 
 ## Building
 
-Needs GCC Trunk for release builds, debug builds currently crash GCC but we expect this to be fixed for 17 or 18. For Windows, we use a Frankenclang based on clang-p2996, we might be able to support builds with upstream Clang once they get contracts and static reflection in at least.
+Our primary development target has been GCC on Linux. A bleeding-edge GCC may be required, use the gcc-snapshot package, or the closest equivalent for your distribution. For Windows, we use clang-p2996, and hope to move to upstream Clang once static reflection support is mature. `pre` statements aren't functional on Clang builds, see particles/clang.h.
 
 ## Contributing
 

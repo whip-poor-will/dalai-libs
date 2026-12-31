@@ -14,7 +14,6 @@
 #include "vtf/vtf.h"
 
 #include <cstring>
-#include <experimental/scope>
 #include <memory>
 #include <random>
 #include <set>

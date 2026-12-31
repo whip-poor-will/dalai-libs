@@ -6,10 +6,8 @@
 #include <array>
 #include <bit>
 #include <cstring>
-#include <inplace_vector>
 #include <numbers>
 #include <ranges>
-#include <simd>
 #include <source_location>
 
 template < int N >
@@ -81,6 +79,7 @@ using Mask4 = Float4::mask_type;
 using Int4 = std::simd::vec< int, 4 >;
 using UInt4 = std::simd::vec< uint32, 4 >;
 
+#ifndef __clang__
 // bodge, remove when available in std::simd
 #include <experimental/simd>
 using OldFloat4 = std::experimental::simd< float, std::experimental::simd_abi::deduce_t< float, 4 > >;
@@ -95,6 +94,7 @@ inline Float4 Trunc( Float4 fl ) { return ToNew( trunc( ToOld( fl ) ) ); }
 inline Float4 Sin( Float4 fl ) { return ToNew( sin( ToOld( fl ) ) ); }
 inline Float4 Cos( Float4 fl ) { return ToNew( cos( ToOld( fl ) ) ); }
 inline Float4 Atan2( Float4 y, Float4 x ) { return ToNew( atan2( ToOld( y ), ToOld( x ) ) ); }
+#endif
 inline Float4 Pow( Float4 fl, float flExponent ) { return flExponent == 1 ? fl : Pow( fl, Float4( flExponent ) ); }
 
 // NaN becomes 0

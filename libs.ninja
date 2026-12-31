@@ -1,0 +1,53 @@
+build $obj/particles/collection.o: cxx particles/collection.cpp
+build $obj/particles/constraints.o: cxx particles/constraints.cpp
+build $obj/particles/definition.o: cxx particles/definition.cpp
+build $obj/particles/emitters.o: cxx particles/emitters.cpp
+build $obj/particles/forces.o: cxx particles/forces.cpp
+build $obj/particles/initializers.o: cxx particles/initializers.cpp
+build $obj/particles/manager.o: cxx particles/manager.cpp
+build $obj/particles/operators.o: cxx particles/operators.cpp
+build $obj/particles/render.o: cxx particles/render.cpp
+build $obj/particles/renderers.o: cxx particles/renderers.cpp
+build $obj/particles/sheet.o: cxx particles/sheet.cpp
+build $obj/particles/step.o: cxx particles/step.cpp
+
+build particles.$lib: isolate $
+  $obj/particles/collection.o $
+  $obj/particles/constraints.o $
+  $obj/particles/definition.o $
+  $obj/particles/emitters.o $
+  $obj/particles/forces.o $
+  $obj/particles/initializers.o $
+  $obj/particles/manager.o $
+  $obj/particles/operators.o $
+  $obj/particles/render.o $
+  $obj/particles/renderers.o $
+  $obj/particles/sheet.o $
+  $obj/particles/step.o
+
+build $obj/dmxloader/attribute.o: cxx dmxloader/attribute.cpp
+build $obj/dmxloader/dmxloader.o: cxx dmxloader/dmxloader.cpp
+build $obj/dmxloader/element.o: cxx dmxloader/element.cpp
+build $obj/dmxloader/file_tree.o: cxx dmxloader/file_tree.cpp
+build $obj/dmxloader/memory.o: cxx dmxloader/memory.cpp
+build $obj/dmxloader/read_binary.o: cxx dmxloader/read_binary.cpp
+build $obj/dmxloader/read_text.o: cxx dmxloader/read_text.cpp
+build $obj/dmxloader/structure.o: cxx dmxloader/structure.cpp
+build $obj/dmxloader/time.o: cxx dmxloader/time.cpp
+build $obj/dmxloader/warning.o: cxx dmxloader/warning.cpp
+build $obj/dmxloader/write_binary.o: cxx dmxloader/write_binary.cpp
+build $obj/dmxloader/write_text.o: cxx dmxloader/write_text.cpp
+
+build dmxloader.$lib: isolate $
+  $obj/dmxloader/attribute.o $
+  $obj/dmxloader/dmxloader.o $
+  $obj/dmxloader/element.o $
+  $obj/dmxloader/file_tree.o $
+  $obj/dmxloader/memory.o $
+  $obj/dmxloader/read_binary.o $
+  $obj/dmxloader/read_text.o $
+  $obj/dmxloader/structure.o $
+  $obj/dmxloader/time.o $
+  $obj/dmxloader/warning.o $
+  $obj/dmxloader/write_binary.o $
+  $obj/dmxloader/write_text.o

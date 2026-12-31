@@ -164,5 +164,5 @@ namespace forces
 
 void RegisterForces( CParticleSystemMgr *pManager )
 {
-	RegisterOperators< CBuiltinForce, ^^forces >( pManager, FUNCTION_FORCEGENERATOR );
+	RegisterOperators< CBuiltinForce >( pManager, FUNCTION_FORCEGENERATOR, [] { return ^^forces; } );
 }
